@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "431989845915",
+    "firebase_url": "https://cloud-movie-and-tv-default-rtdb.firebaseio.com",
+    "project_id": "cloud-movie-and-tv",
+    "storage_bucket": "cloud-movie-and-tv.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:431989845915:android:25289b232421a54161bb3e",
+        "android_client_info": {
+          "package_name": "com.streamx.movieandtv"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAY0S6fq_nj6_8Jj8fGkfUVcuqAU1YgyKk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
