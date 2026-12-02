@@ -60,7 +60,7 @@ object DownloadFileManagement {
      * */
     internal fun Context.getBasePath(): Pair<SafeFile?, String?> {
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
-        val basePathSetting = settingsManager.getString(getString(R.string.download_path_key), null)
+        val basePathSetting = settingsManager.getString(getString(R.string.download_path_key), android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).absolutePath + "/StreamX")
         return basePathToFile(this, basePathSetting) to basePathSetting
     }
 

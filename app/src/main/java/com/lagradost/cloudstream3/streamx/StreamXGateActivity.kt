@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.streamx
 
+import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -8,8 +9,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,18 +26,31 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.firebase.Timestamp
+import androidx.preference.PreferenceManager
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.account.AccountSelectActivity2
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.concurrent.thread
 
 class StreamXGateActivity : Activity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val bg = Color.rgb(10, 15, 28)
-    private val panel = Color.rgb(22, 31, 49)
-    private val accent = Color.rgb(86, 145, 255)
-    private lateinit var body: LinearLayout
+    private val bg = Color.rgb(7, 11, 20)
+    private val cardBg = Color.rgb(17, 25, 42)
+    private val inputBg = Color.rgb(13, 19, 34)
+    private val borderCol = Color.rgb(44, 62, 95)
+    private val accentPrimary = Color.rgb(229, 9, 20)
+    private val accentSecondary = Color.rgb(37, 99, 235)
+    private val goldCol = Color.rgb(250, 204, 21)
+
     private var username = ""
     private var paymentNumber = "Admin payment details are not configured yet"
     private var whatsappNumber = ""
@@ -43,6 +59,124 @@ class StreamXGateActivity : Activity() {
     private var updateReceiver: BroadcastReceiver? = null
 
     private val adminEmails = setOf("tariq1@streamx.com", "tariq@streamx.com")
+
+    private fun configurePhoneStorageDownloads() {
+        try {
+            if (Build.VERSION.SDK_INT in 23..29) {
+                if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE), 101)
+                }
+            }
+            val publicDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "StreamX"
+            )
+            if (!publicDir.exists()) publicDir.mkdirs()
+
+            val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+            val key = getString(R.string.download_path_key)
+            if (prefs.getString(key, null).isNullOrBlank()) {
+                prefs.edit().putString(key, publicDir.absolutePath).apply()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun getProjectId(): String {
+        return try {
+            FirebaseApp.getInstance().options.projectId ?: "cloud-movie-and-tv"
+        } catch (_: Throwable) {
+            "cloud-movie-and-tv"
+        }
+    }
+
+    private fun fsUrl(docPath: String): String {
+        return "https://firestore.googleapis.com/v1/projects/${getProjectId()}/databases/(default)/documents/$docPath"
+    }
+
+    private fun fsGet(docPath: String, token: String?, onResult: (JSONObject?, Int, String?) -> Unit) {
+        thread {
+            try {
+                val conn = (URL(fsUrl(docPath)).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                runOnUiThread {
+                    if (code in 200..299) onResult(JSONObject(text), code, null)
+                    else onResult(null, code, text)
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { onResult(null, -1, e.localizedMessage ?: "Network error") }
+            }
+        }
+    }
+
+    private fun fsPatch(docPath: String, fields: JSONObject, token: String?, onDone: (Boolean, String?) -> Unit) {
+        thread {
+            try {
+                val conn = (URL(fsUrl(docPath)).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("X-HTTP-Method-Override", "PATCH")
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+                    doOutput = true
+                }
+                val payload = JSONObject().put("fields", fields).toString()
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val err = if (code in 200..299) null else conn.errorStream?.bufferedReader()?.use { it.readText() }
+                runOnUiThread { onDone(code in 200..299, err) }
+            } catch (e: Throwable) {
+                runOnUiThread { onDone(false, e.localizedMessage) }
+            }
+        }
+    }
+
+    private fun getStringField(doc: JSONObject?, key: String): String? {
+        return doc?.optJSONObject("fields")?.optJSONObject(key)?.optString("stringValue")?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun getIntField(doc: JSONObject?, key: String, defaultVal: Int): Int {
+        val raw = doc?.optJSONObject("fields")?.optJSONObject(key)?.optString("integerValue")
+        return raw?.toIntOrNull() ?: defaultVal
+    }
+
+    private fun getLongField(doc: JSONObject?, key: String, defaultVal: Long): Long {
+        val raw = doc?.optJSONObject("fields")?.optJSONObject(key)?.optString("integerValue")
+        return raw?.toLongOrNull() ?: defaultVal
+    }
+
+    private fun getBoolField(doc: JSONObject?, key: String, defaultVal: Boolean): Boolean {
+        val f = doc?.optJSONObject("fields")?.optJSONObject(key) ?: return defaultVal
+        return if (f.has("booleanValue")) f.getBoolean("booleanValue") else defaultVal
+    }
+
+    private fun getTimestampField(doc: JSONObject?, key: String): Date? {
+        val ts = doc?.optJSONObject("fields")?.optJSONObject(key)?.optString("timestampValue") ?: return null
+        return try {
+            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            fmt.parse(ts.substringBefore(".").substringBefore("Z"))
+        } catch (_: Throwable) { null }
+    }
+
+    private fun strVal(v: String) = JSONObject().put("stringValue", v)
+    private fun intVal(v: Long) = JSONObject().put("integerValue", v.toString())
+    private fun boolVal(v: Boolean) = JSONObject().put("booleanValue", v)
+    private fun nowVal(): JSONObject {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return JSONObject().put("timestampValue", fmt.format(Date()))
+    }
 
     private fun installCrashGuard() {
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -53,18 +187,8 @@ class StreamXGateActivity : Activity() {
                     .edit()
                     .putString("last_crash", trace)
                     .commit()
-            } catch (_: Throwable) {
-            }
+            } catch (_: Throwable) {}
             prevHandler?.uncaughtException(thread, throwable)
-        }
-    }
-
-    private fun getDb(): FirebaseFirestore? {
-        return try {
-            FirebaseFirestore.getInstance()
-        } catch (e: Throwable) {
-            showAuth("Database init error: ${e.localizedMessage ?: "Unknown"}")
-            null
         }
     }
 
@@ -73,15 +197,14 @@ class StreamXGateActivity : Activity() {
             val pInfo = packageManager.getPackageInfo(packageName, 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode
             else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-        } catch (_: Exception) {
-            1L
-        }
+        } catch (_: Exception) { 1L }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        configurePhoneStorageDownloads()
 
         val prefs = getSharedPreferences("streamx_crash_guard", Context.MODE_PRIVATE)
         val lastCrash = prefs.getString("last_crash", null)
@@ -98,90 +221,91 @@ class StreamXGateActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        updateReceiver?.let {
-            try { unregisterReceiver(it) } catch (_: Exception) {}
-        }
+        updateReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
     }
 
     private fun showCrashScreen(trace: String) {
-        val c = base("Next Screen Error", "Main screen crashed after login. Loop stopped safely:")
+        val c = base("System Notice", "Playback screen encountered an error:")
         val shortTrace = if (trace.length > 1400) trace.substring(0, 1400) else trace
         val errView = TextView(this).apply {
             text = shortTrace
             textSize = 12f
             setTextColor(Color.rgb(255, 160, 160))
-            setBackgroundColor(panel)
+            background = roundBox(inputBg, borderCol, 14)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setTextIsSelectable(true)
         }
         c.addView(errView, matchWrap())
-        c.addView(button("Copy Error Details") {
+        c.addView(button("Copy Error Details", accentSecondary) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("StreamX Error", trace))
-            toast("Error copied! Paste it in chat.")
+            toast("Error copied!")
         }, matchWrap())
-        c.addView(button("Retry") {
+        c.addView(button("Retry", accentPrimary) {
             installCrashGuard()
             showLoading()
             checkRemoteConfigAndProceed()
         }, matchWrap())
-        c.addView(button("Sign Out") {
-            auth.signOut()
-            showAuth()
-        }, matchWrap())
+        c.addView(button("Sign Out", cardBg) { auth.signOut(); showAuth() }, matchWrap())
+    }
+
+    private fun withIdToken(onToken: (String?) -> Unit) {
+        val u = auth.currentUser
+        if (u == null) { onToken(null); return }
+        u.getIdToken(false)
+            .addOnSuccessListener { onToken(it.token) }
+            .addOnFailureListener { onToken(null) }
     }
 
     private fun checkRemoteConfigAndProceed() {
-        val db = getDb() ?: return
-        db.collection("app_settings").document("public").get().addOnSuccessListener { cfg ->
-            if (!cfg.exists()) {
-                val defaults = hashMapOf(
-                    "latestVersionCode" to getCurrentVersionCode(),
-                    "latestVersionName" to "1.0.0",
-                    "apkUrl" to "",
-                    "updateNotes" to "Bug fixes and performance improvements",
-                    "forceUpdate" to false,
-                    "maintenanceMode" to false,
-                    "maintenanceMessage" to "StreamX is under maintenance. Please check back shortly.",
-                    "paymentNumber" to "0300-0000000",
-                    "whatsappNumber" to "03000000000",
-                    "monthlyPricePkr" to 100L,
-                    "subscriptionDays" to 30L
-                )
-                db.collection("app_settings").document("public").set(defaults)
+        withIdToken { token ->
+            fsGet("app_settings/public", token) { cfg, code, _ ->
+                if (code == 404) {
+                    val defaults = JSONObject()
+                        .put("latestVersionCode", intVal(getCurrentVersionCode()))
+                        .put("latestVersionName", strVal("1.0.0"))
+                        .put("apkUrl", strVal(""))
+                        .put("updateNotes", strVal("Bug fixes and improvements"))
+                        .put("forceUpdate", boolVal(false))
+                        .put("maintenanceMode", boolVal(false))
+                        .put("maintenanceMessage", strVal("StreamX is under maintenance."))
+                        .put("paymentNumber", strVal("0300-0000000"))
+                        .put("whatsappNumber", strVal("03000000000"))
+                        .put("monthlyPricePkr", intVal(100L))
+                        .put("subscriptionDays", intVal(30L))
+                    fsPatch("app_settings/public", defaults, token) { _, _ -> continueAuthFlow() }
+                    return@fsGet
+                }
+
+                if (cfg != null) {
+                    paymentNumber = getStringField(cfg, "paymentNumber") ?: paymentNumber
+                    whatsappNumber = getStringField(cfg, "whatsappNumber") ?: ""
+                    monthlyPrice = getIntField(cfg, "monthlyPricePkr", 100)
+                    durationDays = getIntField(cfg, "subscriptionDays", 30)
+
+                    val maintenance = getBoolField(cfg, "maintenanceMode", false)
+                    val maintenanceMsg = getStringField(cfg, "maintenanceMessage") ?: "StreamX is under maintenance."
+                    val latestCode = getLongField(cfg, "latestVersionCode", getCurrentVersionCode())
+                    val latestName = getStringField(cfg, "latestVersionName") ?: "New Version"
+                    val apkUrl = getStringField(cfg, "apkUrl") ?: ""
+                    val notes = getStringField(cfg, "updateNotes") ?: ""
+                    val forceUpdate = getBoolField(cfg, "forceUpdate", false)
+
+                    val emailLower = (auth.currentUser?.email ?: "").lowercase()
+                    val isAdminUser = adminEmails.contains(emailLower)
+
+                    if (maintenance && !isAdminUser) {
+                        showMaintenance(maintenanceMsg)
+                        return@fsGet
+                    }
+
+                    if (latestCode > getCurrentVersionCode() && apkUrl.isNotBlank()) {
+                        showUpdateAvailable(latestName, notes, apkUrl, forceUpdate)
+                        return@fsGet
+                    }
+                }
                 continueAuthFlow()
-                return@addOnSuccessListener
             }
-
-            paymentNumber = cfg.getString("paymentNumber") ?: paymentNumber
-            whatsappNumber = cfg.getString("whatsappNumber") ?: ""
-            monthlyPrice = (cfg.getLong("monthlyPricePkr") ?: 100L).toInt()
-            durationDays = (cfg.getLong("subscriptionDays") ?: 30L).toInt()
-
-            val maintenance = cfg.getBoolean("maintenanceMode") ?: false
-            val maintenanceMsg = cfg.getString("maintenanceMessage") ?: "StreamX is under maintenance."
-            val latestCode = cfg.getLong("latestVersionCode") ?: getCurrentVersionCode()
-            val latestName = cfg.getString("latestVersionName") ?: "New Version"
-            val apkUrl = cfg.getString("apkUrl") ?: ""
-            val notes = cfg.getString("updateNotes") ?: ""
-            val forceUpdate = cfg.getBoolean("forceUpdate") ?: false
-
-            val emailLower = (auth.currentUser?.email ?: "").lowercase()
-            val isAdminUser = adminEmails.contains(emailLower)
-
-            if (maintenance && !isAdminUser) {
-                showMaintenance(maintenanceMsg)
-                return@addOnSuccessListener
-            }
-
-            if (latestCode > getCurrentVersionCode() && apkUrl.isNotBlank()) {
-                showUpdateAvailable(latestName, notes, apkUrl, forceUpdate)
-                return@addOnSuccessListener
-            }
-
-            continueAuthFlow()
-        }.addOnFailureListener {
-            continueAuthFlow()
         }
     }
 
@@ -191,35 +315,29 @@ class StreamXGateActivity : Activity() {
 
     private fun showMaintenance(msg: String) {
         val c = base("Maintenance", msg)
-        c.addView(button("Retry") { showLoading(); checkRemoteConfigAndProceed() }, matchWrap())
+        c.addView(button("Retry", accentPrimary) { showLoading(); checkRemoteConfigAndProceed() }, matchWrap())
     }
 
     private fun showUpdateAvailable(versionName: String, notes: String, apkUrl: String, forceUpdate: Boolean) {
-        val c = base("Update Available ($versionName)", "A new version of StreamX is ready to install.")
-        if (notes.isNotBlank()) {
-            c.addView(label(notes, 14f, Color.WHITE), matchWrap())
-        }
-        c.addView(button("Update Now (In-App Download)") {
-            startInAppUpdate(apkUrl)
-        }, matchWrap())
-        c.addView(button("Download via Browser") {
+        val c = base("Update Available ($versionName)", "A new version of StreamX Cinema is ready.")
+        if (notes.isNotBlank()) c.addView(label(notes, 14f, Color.WHITE), matchWrap())
+        c.addView(button("Update Now (In-App Download)", accentPrimary) { startInAppUpdate(apkUrl) }, matchWrap())
+        c.addView(button("Download via Browser", accentSecondary) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))) }
             catch (_: Exception) { toast("Cannot open link") }
         }, matchWrap())
-        if (!forceUpdate) {
-            c.addView(button("Later") { continueAuthFlow() }, matchWrap())
-        }
+        if (!forceUpdate) c.addView(button("Later", cardBg) { continueAuthFlow() }, matchWrap())
     }
 
     private fun startInAppUpdate(apkUrl: String) {
         try {
-            toast("Downloading update in background... Please wait")
+            toast("Downloading update to Downloads/StreamX...")
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val request = DownloadManager.Request(Uri.parse(apkUrl))
                 .setTitle("StreamX Update")
                 .setDescription("Downloading latest StreamX APK...")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "StreamX-Update.apk")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "StreamX/StreamX-Update.apk")
             val downloadId = dm.enqueue(request)
 
             updateReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
@@ -234,7 +352,7 @@ class StreamXGateActivity : Activity() {
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             try { startActivity(install) }
-                            catch (_: Exception) { toast("Tap the completed download notification to install") }
+                            catch (_: Exception) { toast("Open Downloads/StreamX to install update") }
                         }
                     }
                 }
@@ -246,70 +364,119 @@ class StreamXGateActivity : Activity() {
                 @Suppress("UnspecifiedRegisterReceiverFlag")
                 registerReceiver(receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
             }
-        } catch (e: Exception) {
-            toast("Opening browser download...")
+        } catch (_: Exception) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))) } catch (_: Exception) {}
+        }
+    }
+
+    private fun roundBox(fillColor: Int, strokeColor: Int, radiusDp: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(fillColor)
+            setStroke(dp(1), strokeColor)
+            cornerRadius = dp(radiusDp).toFloat()
         }
     }
 
     private fun base(title: String, subtitle: String): LinearLayout {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setPadding(dp(18), dp(22), dp(18), dp(22))
             setBackgroundColor(bg)
         }
         val scroll = ScrollView(this).apply { isFillViewport = true }
-        val content = LinearLayout(this).apply {
+        val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
+
+        val badge = TextView(this).apply {
+            text = "  ★  4K MOVIES  •  DRAMAS  •  LIVE TV  ★  "
+            textSize = 11f
+            setTextColor(goldCol)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = roundBox(Color.rgb(28, 22, 12), Color.rgb(120, 90, 20), 20)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+
         val brand = TextView(this).apply {
             text = "STREAMX"
-            textSize = 30f
+            textSize = 34f
+            letterSpacing = 0.14f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(2))
         }
+
+        val tagline = TextView(this).apply {
+            text = "ULTRA HD CINEMA & STREAMING HUB"
+            textSize = 11f
+            letterSpacing = 0.12f
+            setTextColor(accentPrimary)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(18))
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = roundBox(cardBg, borderCol, 20)
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+        }
+
         val name = TextView(this).apply {
             text = title
-            textSize = 22f
+            textSize = 21f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(6))
         }
         val desc = TextView(this).apply {
             text = subtitle
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
+            textSize = 13f
+            setTextColor(Color.rgb(175, 188, 210))
             gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(16))
         }
-        content.addView(brand, matchWrap())
-        content.addView(name, matchWrap())
-        content.addView(desc, matchWrap())
-        body = content
-        scroll.addView(content)
+
+        card.addView(name, matchWrap())
+        card.addView(desc, matchWrap())
+
+        outer.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        outer.addView(brand, matchWrap())
+        outer.addView(tagline, matchWrap())
+        outer.addView(card, matchWrap())
+
+        val footer = TextView(this).apply {
+            text = "Downloads save directly to Phone Storage › Downloads › StreamX"
+            textSize = 11f
+            setTextColor(Color.rgb(120, 135, 160))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, 0)
+        }
+        outer.addView(footer, matchWrap())
+
+        scroll.addView(outer)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        return content
+        return card
     }
 
     private fun showLoading() {
-        val c = base("Movie and TV", "Checking your StreamX account...")
-        c.addView(label("Please wait", 15f, Color.LTGRAY))
-        c.addView(button("Sign Out / Reset") {
-            auth.signOut()
-            showAuth()
-        }, matchWrap())
+        val c = base("StreamX Cinema", "Connecting to your streaming library...")
+        c.addView(label("Loading your profile, please wait...", 14f, Color.LTGRAY), matchWrap())
+        c.addView(button("Switch Account / Sign Out", cardBg) { auth.signOut(); showAuth() }, matchWrap())
     }
 
-    private fun showAuth(message: String = "Sign in or create your StreamX account") {
-        val c = base("Welcome", message)
-        val user = field("Username (for new account)", false)
-        val email = field("Email address", false)
-        val pass = field("Password", true)
+    private fun showAuth(message: String = "Sign in or create a free account to start watching") {
+        val c = base("Member Access", message)
+        val user = field("👤  Username (for new account)", false)
+        val email = field("✉️  Email address", false)
+        val pass = field("🔒  Password (min 6 chars)", true)
 
-        val signIn = button("Sign in") {
+        val signIn = button("▶  Sign In & Watch Now", accentPrimary) {
             val e = email.text.toString().trim()
             val p = pass.text.toString()
             if (e.isBlank() || p.length < 6) toast("Enter a valid email and password (minimum 6 characters)")
@@ -318,7 +485,7 @@ class StreamXGateActivity : Activity() {
                 .addOnFailureListener { showAuth(it.localizedMessage ?: "Sign-in failed") }
         }
 
-        val register = button("Create account") {
+        val register = button("＋  Create New Account", accentSecondary) {
             val u = user.text.toString().trim()
             val e = email.text.toString().trim()
             val p = pass.text.toString()
@@ -327,19 +494,20 @@ class StreamXGateActivity : Activity() {
             } else {
                 auth.createUserWithEmailAndPassword(e, p).addOnSuccessListener { result ->
                     val uid = result.user?.uid ?: return@addOnSuccessListener
-                    val db = getDb() ?: return@addOnSuccessListener
                     val isAdmin = adminEmails.contains(e.lowercase())
-                    val data = hashMapOf(
-                        "uid" to uid,
-                        "username" to u,
-                        "email" to e,
-                        "role" to if (isAdmin) "admin" else "customer",
-                        "accountStatus" to if (isAdmin) "active" else "pending",
-                        "createdAt" to Timestamp.now()
-                    )
-                    db.collection("users").document(uid).set(data)
-                        .addOnSuccessListener { showLoading(); checkAccess() }
-                        .addOnFailureListener { err -> showAuth("Save failed: ${err.localizedMessage}") }
+                    val fields = JSONObject()
+                        .put("uid", strVal(uid))
+                        .put("username", strVal(u))
+                        .put("email", strVal(e))
+                        .put("role", strVal(if (isAdmin) "admin" else "customer"))
+                        .put("accountStatus", strVal(if (isAdmin) "active" else "pending"))
+                        .put("createdAt", nowVal())
+                    withIdToken { token ->
+                        fsPatch("users/$uid", fields, token) { _, _ ->
+                            showLoading()
+                            checkAccess()
+                        }
+                    }
                 }.addOnFailureListener { showAuth(it.localizedMessage ?: "Registration failed") }
             }
         }
@@ -352,104 +520,99 @@ class StreamXGateActivity : Activity() {
 
     private fun checkAccess() {
         val u = auth.currentUser ?: return showAuth()
-        val db = getDb() ?: return
         val emailLower = (u.email ?: "").lowercase()
         val isHardcodedAdmin = adminEmails.contains(emailLower)
 
-        db.collection("users").document(u.uid).get().addOnSuccessListener { profile ->
-            if (!profile.exists()) {
-                val initData = hashMapOf(
-                    "uid" to u.uid,
-                    "username" to if (isHardcodedAdmin) "Tariq" else (u.email?.substringBefore("@") ?: "User"),
-                    "email" to (u.email ?: ""),
-                    "role" to if (isHardcodedAdmin) "admin" else "customer",
-                    "accountStatus" to if (isHardcodedAdmin) "active" else "pending",
-                    "createdAt" to Timestamp.now()
-                )
-                db.collection("users").document(u.uid).set(initData).addOnSuccessListener {
-                    if (isHardcodedAdmin) openCloudStream() else checkSubscription(db, u.uid)
-                }.addOnFailureListener {
-                    if (isHardcodedAdmin) openCloudStream() else showPaymentRequired()
+        withIdToken { token ->
+            fsGet("users/${u.uid}", token) { profile, code, _ ->
+                if (code == 404 || profile == null) {
+                    val initFields = JSONObject()
+                        .put("uid", strVal(u.uid))
+                        .put("username", strVal(if (isHardcodedAdmin) "Tariq" else (u.email?.substringBefore("@") ?: "User")))
+                        .put("email", strVal(u.email ?: ""))
+                        .put("role", strVal(if (isHardcodedAdmin) "admin" else "customer"))
+                        .put("accountStatus", strVal(if (isHardcodedAdmin) "active" else "pending"))
+                        .put("createdAt", nowVal())
+                    fsPatch("users/${u.uid}", initFields, token) { _, _ ->
+                        if (isHardcodedAdmin) openCloudStream() else checkSubscription(u.uid, token)
+                    }
+                    return@fsGet
                 }
-                return@addOnSuccessListener
+
+                username = getStringField(profile, "username") ?: u.email.orEmpty()
+                val status = getStringField(profile, "accountStatus") ?: "pending"
+                val role = getStringField(profile, "role") ?: "customer"
+
+                if (status == "blocked" || status == "suspended") {
+                    auth.signOut()
+                    showAuth("This account has been suspended. Please contact the StreamX administrator.")
+                    return@fsGet
+                }
+
+                if (role == "admin" || isHardcodedAdmin) {
+                    openCloudStream()
+                    return@fsGet
+                }
+
+                checkSubscription(u.uid, token)
             }
-
-            username = profile.getString("username") ?: u.email.orEmpty()
-            val status = profile.getString("accountStatus") ?: "pending"
-            val role = profile.getString("role") ?: "customer"
-
-            if (status == "blocked" || status == "suspended") {
-                auth.signOut()
-                showAuth("This account has been suspended. Please contact the StreamX administrator.")
-                return@addOnSuccessListener
-            }
-
-            if (role == "admin" || isHardcodedAdmin) {
-                openCloudStream()
-                return@addOnSuccessListener
-            }
-
-            checkSubscription(db, u.uid)
-        }.addOnFailureListener {
-            if (isHardcodedAdmin) openCloudStream()
-            else showAuth("Could not load profile: ${it.localizedMessage}")
         }
     }
 
-    private fun checkSubscription(db: FirebaseFirestore, uid: String) {
-        db.collection("subscriptions").document(uid).get().addOnSuccessListener { sub ->
-            val expiry = sub.getTimestamp("expiresAt")?.toDate()
-            if (sub.getString("status") == "active" && expiry != null && expiry.after(Date())) {
+    private fun checkSubscription(uid: String, token: String?) {
+        fsGet("subscriptions/$uid", token) { sub, _, _ ->
+            val expiry = getTimestampField(sub, "expiresAt")
+            if (getStringField(sub, "status") == "active" && expiry != null && expiry.after(Date())) {
                 openCloudStream()
             } else {
                 showPaymentRequired()
             }
-        }.addOnFailureListener {
-            showPaymentRequired("Could not verify subscription. Check your connection and try again.")
         }
     }
 
-    private fun showPaymentRequired(message: String = "Your account needs admin payment approval before premium access.") {
-        val c = base("Subscription required", message)
-        c.addView(label("PKR $monthlyPrice / $durationDays days", 21f, Color.WHITE), matchWrap())
-        c.addView(label("Send payment to the Admin account:", 15f, Color.LTGRAY), matchWrap())
+    private fun showPaymentRequired(message: String = "Activate VIP membership to unlock unlimited movies, dramas & Live TV.") {
+        val c = base("VIP Pass Required", message)
+        c.addView(label("PKR $monthlyPrice  /  $durationDays Days", 21f, goldCol), matchWrap())
+        c.addView(label("Send payment to Admin account:", 14f, Color.LTGRAY), matchWrap())
         c.addView(label(paymentNumber, 18f, Color.WHITE), matchWrap())
         val method = field("Payment method (Easypaisa / JazzCash)", false)
-        val reference = field("Payment reference / transaction ID", false)
+        val reference = field("Transaction ID / Reference", false)
         c.addView(method, matchWrap())
         c.addView(reference, matchWrap())
-        c.addView(button("Submit payment reference for review") {
+        c.addView(button("Submit Payment Reference", accentPrimary) {
             val r = reference.text.toString().trim()
             val m = method.text.toString().trim()
             val uid = auth.currentUser?.uid ?: return@button showAuth()
-            val db = getDb() ?: return@button
             if (r.isBlank() || m.isBlank()) toast("Enter payment method and transaction reference")
             else {
-                val data = hashMapOf(
-                    "userId" to uid,
-                    "username" to username,
-                    "amountPkr" to monthlyPrice,
-                    "method" to m,
-                    "reference" to r,
-                    "status" to "pending",
-                    "createdAt" to Timestamp.now()
-                )
-                db.collection("payments").add(data)
-                    .addOnSuccessListener { toast("Request sent. Wait for admin approval.") }
-                    .addOnFailureListener { toast("Could not submit request: ${it.localizedMessage}") }
+                val fields = JSONObject()
+                    .put("userId", strVal(uid))
+                    .put("username", strVal(username))
+                    .put("amountPkr", intVal(monthlyPrice.toLong()))
+                    .put("method", strVal(m))
+                    .put("reference", strVal(r))
+                    .put("status", strVal("pending"))
+                    .put("createdAt", nowVal())
+                val payId = "${uid}_${System.currentTimeMillis()}"
+                withIdToken { token ->
+                    fsPatch("payments/$payId", fields, token) { ok, err ->
+                        if (ok) toast("Request sent! Wait for admin approval.")
+                        else toast("Could not submit: ${err ?: "Error"}")
+                    }
+                }
             }
         }, matchWrap())
-        c.addView(button("Open WhatsApp to send payment screenshot") {
+        c.addView(button("Send Screenshot on WhatsApp", accentSecondary) {
             if (whatsappNumber.isBlank()) toast("Admin WhatsApp number is not configured yet")
             else {
                 val digits = whatsappNumber.filter { it.isDigit() }
-                val text = Uri.encode("StreamX payment proof\nUsername: $username\nEmail: ${auth.currentUser?.email ?: ""}\nAmount: PKR $monthlyPrice\nPlease verify my subscription.")
+                val text = Uri.encode("StreamX VIP Proof\nUsername: $username\nEmail: ${auth.currentUser?.email ?: ""}\nAmount: PKR $monthlyPrice\nPlease activate my account.")
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits?text=$text"))) }
                 catch (_: Exception) { toast("WhatsApp could not be opened") }
             }
         }, matchWrap())
-        c.addView(button("Refresh subscription status") { checkAccess() }, matchWrap())
-        c.addView(button("Sign out") { auth.signOut(); showAuth() }, matchWrap())
+        c.addView(button("Refresh VIP Status", cardBg) { checkAccess() }, matchWrap())
+        c.addView(button("Sign Out", cardBg) { auth.signOut(); showAuth() }, matchWrap())
     }
 
     private fun openCloudStream() {
@@ -464,30 +627,34 @@ class StreamXGateActivity : Activity() {
 
     private fun field(hintText: String, secret: Boolean): EditText = EditText(this).apply {
         hint = hintText
-        setHintTextColor(Color.GRAY)
+        setHintTextColor(Color.rgb(130, 145, 170))
         setTextColor(Color.WHITE)
-        textSize = 15f
+        textSize = 14f
         setSingleLine(true)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        setBackgroundColor(panel)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = roundBox(inputBg, borderCol, 14)
         if (secret) inputType = 129
         else if (hintText.contains("Email")) inputType = 33
     }
 
-    private fun button(textValue: String, action: () -> Unit): Button = Button(this).apply {
+    private fun button(textValue: String, btnColor: Int, action: () -> Unit): Button = Button(this).apply {
         text = textValue
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
         isAllCaps = false
         setTextColor(Color.WHITE)
-        setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent))
+        background = roundBox(btnColor, if (btnColor == cardBg) borderCol else btnColor, 14)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
         setOnClickListener { action() }
     }
 
     private fun label(value: String, size: Float, color: Int): TextView = TextView(this).apply {
         text = value
         textSize = size
+        typeface = Typeface.DEFAULT_BOLD
         setTextColor(color)
         gravity = Gravity.CENTER
-        setPadding(dp(4), dp(10), dp(4), dp(10))
+        setPadding(dp(4), dp(8), dp(4), dp(8))
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
