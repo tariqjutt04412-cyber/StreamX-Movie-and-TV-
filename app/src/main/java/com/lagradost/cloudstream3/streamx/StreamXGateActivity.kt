@@ -3,6 +3,8 @@ package com.lagradost.cloudstream3.streamx
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -12,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -41,6 +44,21 @@ class StreamXGateActivity : Activity() {
 
     private val adminEmails = setOf("tariq1@streamx.com", "tariq@streamx.com")
 
+    private fun installCrashGuard() {
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val trace = Log.getStackTraceString(throwable)
+                getSharedPreferences("streamx_crash_guard", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_crash", trace)
+                    .commit()
+            } catch (_: Throwable) {
+            }
+            prevHandler?.uncaughtException(thread, throwable)
+        }
+    }
+
     private fun getDb(): FirebaseFirestore? {
         return try {
             FirebaseFirestore.getInstance()
@@ -64,6 +82,16 @@ class StreamXGateActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+
+        val prefs = getSharedPreferences("streamx_crash_guard", Context.MODE_PRIVATE)
+        val lastCrash = prefs.getString("last_crash", null)
+        if (!lastCrash.isNullOrBlank()) {
+            prefs.edit().remove("last_crash").commit()
+            showCrashScreen(lastCrash)
+            return
+        }
+
+        installCrashGuard()
         showLoading()
         checkRemoteConfigAndProceed()
     }
@@ -73,6 +101,34 @@ class StreamXGateActivity : Activity() {
         updateReceiver?.let {
             try { unregisterReceiver(it) } catch (_: Exception) {}
         }
+    }
+
+    private fun showCrashScreen(trace: String) {
+        val c = base("Next Screen Error", "Main screen crashed after login. Loop stopped safely:")
+        val shortTrace = if (trace.length > 1400) trace.substring(0, 1400) else trace
+        val errView = TextView(this).apply {
+            text = shortTrace
+            textSize = 12f
+            setTextColor(Color.rgb(255, 160, 160))
+            setBackgroundColor(panel)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setTextIsSelectable(true)
+        }
+        c.addView(errView, matchWrap())
+        c.addView(button("Copy Error Details") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("StreamX Error", trace))
+            toast("Error copied! Paste it in chat.")
+        }, matchWrap())
+        c.addView(button("Retry") {
+            installCrashGuard()
+            showLoading()
+            checkRemoteConfigAndProceed()
+        }, matchWrap())
+        c.addView(button("Sign Out") {
+            auth.signOut()
+            showAuth()
+        }, matchWrap())
     }
 
     private fun checkRemoteConfigAndProceed() {
@@ -241,6 +297,10 @@ class StreamXGateActivity : Activity() {
     private fun showLoading() {
         val c = base("Movie and TV", "Checking your StreamX account...")
         c.addView(label("Please wait", 15f, Color.LTGRAY))
+        c.addView(button("Sign Out / Reset") {
+            auth.signOut()
+            showAuth()
+        }, matchWrap())
     }
 
     private fun showAuth(message: String = "Sign in or create your StreamX account") {
@@ -254,7 +314,7 @@ class StreamXGateActivity : Activity() {
             val p = pass.text.toString()
             if (e.isBlank() || p.length < 6) toast("Enter a valid email and password (minimum 6 characters)")
             else auth.signInWithEmailAndPassword(e, p)
-                .addOnSuccessListener { checkAccess() }
+                .addOnSuccessListener { showLoading(); checkAccess() }
                 .addOnFailureListener { showAuth(it.localizedMessage ?: "Sign-in failed") }
         }
 
@@ -278,7 +338,7 @@ class StreamXGateActivity : Activity() {
                         "createdAt" to Timestamp.now()
                     )
                     db.collection("users").document(uid).set(data)
-                        .addOnSuccessListener { checkAccess() }
+                        .addOnSuccessListener { showLoading(); checkAccess() }
                         .addOnFailureListener { err -> showAuth("Save failed: ${err.localizedMessage}") }
                 }.addOnFailureListener { showAuth(it.localizedMessage ?: "Registration failed") }
             }
@@ -393,8 +453,13 @@ class StreamXGateActivity : Activity() {
     }
 
     private fun openCloudStream() {
-        startActivity(Intent(this, AccountSelectActivity2::class.java))
-        finish()
+        installCrashGuard()
+        try {
+            startActivity(Intent(this, AccountSelectActivity2::class.java))
+            finish()
+        } catch (t: Throwable) {
+            showCrashScreen(Log.getStackTraceString(t))
+        }
     }
 
     private fun field(hintText: String, secret: Boolean): EditText = EditText(this).apply {
