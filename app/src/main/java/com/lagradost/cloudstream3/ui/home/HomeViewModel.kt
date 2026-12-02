@@ -412,7 +412,7 @@ class HomeViewModel : ViewModel() {
                     collectedSections.sortedByDescending { it.first }.forEach { (_, sectionList, hasNext) ->
                         val existing = expandable[sectionList.name]
                         if (existing != null) {
-                            existing.list.list.addAll(sectionList.list)
+                            expandable[sectionList.name] = ExpandableHomepageList(existing.list.copy(list = CopyOnWriteArrayList(existing.list.list + sectionList.list)), 1, hasNext)
                         } else {
                             expandable[sectionList.name] =
                                 ExpandableHomepageList(

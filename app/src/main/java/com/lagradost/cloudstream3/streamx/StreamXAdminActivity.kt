@@ -228,7 +228,7 @@ class StreamXAdminActivity : Activity() {
         ).toString()
         fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=accountStatus", uBody, token) { _, _, _ ->
             fsRequest("PATCH", "subscriptions/$uid", sBody, token) { ok, _, _ ->
-                if (ok) { toast("VIP Activated for $days days!"); loadUsersTab() }
+                if (ok != null) { toast("VIP Activated for $days days!"); loadUsersTab() }
             }
         }
     }
@@ -313,7 +313,7 @@ class StreamXAdminActivity : Activity() {
                     .put("url", strVal(u))
                     .put("country", strVal(plCountry.text.toString().trim().ifBlank { "All" }))
                 fsRequest("PATCH", "iptv_playlists/$id", JSONObject().put("fields", fields).toString(), token) { ok, _, _ ->
-                    if (ok) { toast("M3U Playlist Added Live!"); plName.setText(""); plUrl.setText("") }
+                    if (ok != null) { toast("M3U Playlist Added Live!"); plName.setText(""); plUrl.setText("") }
                     else toast("Failed to save playlist")
                 }
             }, matchWrap())
@@ -341,7 +341,7 @@ class StreamXAdminActivity : Activity() {
                     .put("category", strVal(chCat.text.toString().trim().ifBlank { "Entertainment" }))
                     .put("streamUrl", strVal(u))
                 fsRequest("PATCH", "iptv_channels/$id", JSONObject().put("fields", fields).toString(), token) { ok, _, _ ->
-                    if (ok) { toast("Channel Added Live!"); chName.setText(""); chUrl.setText("") }
+                    if (ok != null) { toast("Channel Added Live!"); chName.setText(""); chUrl.setText("") }
                     else toast("Failed to add channel")
                 }
             }, matchWrap())
@@ -410,7 +410,7 @@ class StreamXAdminActivity : Activity() {
                         .put("maintenanceMode", boolVal(maintMode))
                         .put("maintenanceMessage", strVal("StreamX is under maintenance. Please check back shortly."))
                     fsRequest("PATCH", "app_settings/public", JSONObject().put("fields", fields).toString(), token) { ok, _, _ ->
-                        if (ok) toast("Settings saved live for all users!")
+                        if (ok != null) toast("Settings saved live for all users!")
                         else toast("Save failed")
                     }
                 }, matchWrap())
