@@ -757,7 +757,7 @@ class StreamXGateActivity : Activity() {
                                 val repoCls = addM?.parameterTypes?.firstOrNull()
                                 val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
                                 if (addM != null && ctor != null) {
-                                    val args = ctor.parameterTypes.mapIndexed { idx, cls ->
+                                    val args = ctor.parameterTypes.mapIndexed<Any?> { idx, cls ->
                                         when (idx) {
                                             0 -> parsed.name
                                             1 -> resolved
