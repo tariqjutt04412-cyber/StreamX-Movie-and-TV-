@@ -307,6 +307,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
+            <activity android:name="com.lagradost.cloudstream3.streamx.StreamXLiveTvActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" />
+            <activity android:name="com.lagradost.cloudstream3.streamx.StreamXAdminActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" />
+            <activity android:name="com.lagradost.cloudstream3.streamx.StreamXUserDashboardActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" />
     </application>
     
 </manifest>

@@ -1202,6 +1202,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         setNavigationBarColorCompat(R.attr.primaryGrayBackground)
         updateLocale()
         super.onCreate(savedInstanceState)
+        attachStreamXSideDock()
         try {
             if (isCastApiAvailable()) {
                 CastContext.getSharedInstance(this) { it.run() }
@@ -2083,4 +2084,66 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             false
         }
     }
+
+    private fun attachStreamXSideDock() {
+        try {
+            window.decorView.post {
+                try {
+                    val decor = window.decorView as? android.view.ViewGroup ?: return@post
+                    if (decor.findViewWithTag<android.view.View>("streamx_side_dock") != null) return@post
+                    val d = resources.displayMetrics.density
+                    val isAdmin = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                        .getBoolean("is_admin", false)
+
+                    val dock = android.widget.LinearLayout(this).apply {
+                        tag = "streamx_side_dock"
+                        orientation = android.widget.LinearLayout.VERTICAL
+                    }
+
+                    fun makeSidePill(label: String, bgCol: Int, onClick: () -> Unit): android.widget.TextView {
+                        return android.widget.TextView(this).apply {
+                            text = label
+                            textSize = 11f
+                            setTextColor(android.graphics.Color.WHITE)
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            isFocusable = true
+                            setPadding((9 * d).toInt(), (6 * d).toInt(), (9 * d).toInt(), (6 * d).toInt())
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(bgCol)
+                                setStroke((1 * d).toInt(), android.graphics.Color.argb(140, 255, 255, 255))
+                                cornerRadius = 14 * d
+                            }
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply { bottomMargin = (6 * d).toInt() }
+                            setOnClickListener { onClick() }
+                        }
+                    }
+
+                    dock.addView(makeSidePill("📺 Live TV", android.graphics.Color.argb(220, 229, 9, 20)) {
+                        startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXLiveTvActivity::class.java))
+                    })
+                    dock.addView(makeSidePill("👤 Account", android.graphics.Color.argb(215, 37, 99, 235)) {
+                        startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXUserDashboardActivity::class.java))
+                    })
+                    if (isAdmin) {
+                        dock.addView(makeSidePill("👑 Admin", android.graphics.Color.argb(225, 22, 163, 74)) {
+                            startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXAdminActivity::class.java))
+                        })
+                    }
+
+                    val lp = android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
+                        leftMargin = (6 * d).toInt()
+                    }
+                    decor.addView(dock, lp)
+                } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {}
+    }
+
 }

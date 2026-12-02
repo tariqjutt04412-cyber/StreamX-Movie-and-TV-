@@ -549,10 +549,28 @@ class StreamXGateActivity : Activity() {
                     return@fsGet
                 }
 
-                if (role == "admin" || isHardcodedAdmin) {
-                    openCloudStream()
+                val isTariqUser = username.equals("TARIQ", ignoreCase = true)
+                if (role.equals("admin", ignoreCase = true) || isHardcodedAdmin || isTariqUser) {
+                    getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit().putBoolean("is_admin", true).apply()
+                    val adminBox = base("Super Admin Access ($username)", "Choose your destination:")
+                    adminBox.addView(button("▶  Movies, Dramas & Home", accentPrimary) { openCloudStream() }, matchWrap())
+                    adminBox.addView(button("📺  Live TV / IPTV (All Countries)", accentSecondary) {
+                        startActivity(Intent(this, StreamXLiveTvActivity::class.java))
+                    }, matchWrap())
+                    adminBox.addView(button("👑  Super Admin Control Panel", Color.rgb(22, 163, 74)) {
+                        startActivity(Intent(this, StreamXAdminActivity::class.java))
+                    }, matchWrap())
+                    adminBox.addView(button("👤  My Dashboard & Kids/18+ PIN", cardBg) {
+                        startActivity(Intent(this, StreamXUserDashboardActivity::class.java))
+                    }, matchWrap())
+                    adminBox.addView(button("Sign Out", cardBg) {
+                        getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit().putBoolean("is_admin", false).apply()
+                        auth.signOut()
+                        showAuth()
+                    }, matchWrap())
                     return@fsGet
                 }
+                getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit().putBoolean("is_admin", false).apply()
 
                 checkSubscription(u.uid, token)
             }
