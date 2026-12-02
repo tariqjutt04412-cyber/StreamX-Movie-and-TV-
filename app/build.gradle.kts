@@ -219,6 +219,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("io.grpc:grpc-okhttp:1.62.2")
 
     // Testing
     testImplementation(libs.junit)
@@ -361,6 +362,14 @@ dokka {
                 remoteUrl("https://github.com/recloudstream/cloudstream/tree/master")
                 remoteLineSuffix = "#L"
             }
+        }
+    }
+}
+
+android {
+    packaging {
+        resources {
+            pickFirsts.add("META-INF/services/**")
         }
     }
 }
