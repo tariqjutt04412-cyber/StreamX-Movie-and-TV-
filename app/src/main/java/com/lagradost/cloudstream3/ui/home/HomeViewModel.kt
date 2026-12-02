@@ -366,7 +366,7 @@ class HomeViewModel : ViewModel() {
 
         kotlinx.coroutines.coroutineScope {
             reposToLoad.map { providerRepo ->
-                kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                async(kotlinx.coroutines.Dispatchers.IO) {
                     val res = try {
                         kotlinx.coroutines.withTimeoutOrNull(7000L) {
                             providerRepo.getMainPage(1, null)
