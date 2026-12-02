@@ -203,6 +203,8 @@ class StreamXGateActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         StreamXDockManager.init(application)
+        val sp = getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
+        if (!sp.contains("home_mode")) sp.edit().putString("home_mode", "AUTO").apply()
         window.statusBarColor = bg
         window.navigationBarColor = bg
         configurePhoneStorageDownloads()
@@ -593,7 +595,22 @@ class StreamXGateActivity : Activity() {
         val c = base("VIP Pass Required", message)
         c.addView(label("PKR $monthlyPrice  /  $durationDays Days", 21f, goldCol), matchWrap())
         c.addView(label("Send payment to Admin account:", 14f, Color.LTGRAY), matchWrap())
-        c.addView(label(paymentNumber, 18f, Color.WHITE), matchWrap())
+        val payNumView = label(paymentNumber.ifBlank { "Loading Admin Easypaisa..." }, 18f, Color.WHITE)
+        c.addView(payNumView, matchWrap())
+        val waNumView = label("Admin WhatsApp: ${whatsappNumber.ifBlank { "Loading..." }}", 13f, goldCol)
+        c.addView(waNumView, matchWrap())
+        withIdToken { tk ->
+            fsGet("app_settings/public", tk) { freshCfg, _ ->
+                if (freshCfg != null) {
+                    paymentNumber = getStringField(freshCfg, "paymentNumber") ?: paymentNumber
+                    whatsappNumber = getStringField(freshCfg, "whatsappNumber") ?: whatsappNumber
+                    monthlyPrice = getIntField(freshCfg, "monthlyPricePkr", monthlyPrice)
+                    durationDays = getIntField(freshCfg, "subscriptionDays", durationDays)
+                    payNumView.text = paymentNumber
+                    waNumView.text = "Admin WhatsApp: $whatsappNumber"
+                }
+            }
+        }
         val method = field("Payment method (Easypaisa / JazzCash)", false)
         val reference = field("Transaction ID / Reference", false)
         c.addView(method, matchWrap())
@@ -634,7 +651,39 @@ class StreamXGateActivity : Activity() {
         c.addView(button("Sign Out", cardBg) { auth.signOut(); showAuth() }, matchWrap())
     }
 
+    private fun syncAdminRepositories(token: String?) {
+        thread {
+            try {
+                val url = java.net.URL("https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000
+                    if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+                }
+                if (conn.responseCode in 200..299) {
+                    val json = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val repoUrls = json.optJSONObject("fields")?.optJSONObject("repoUrls")?.optString("stringValue") ?: ""
+                    val lines = repoUrls.lines().map { it.trim() }.filter { it.isNotBlank() }
+                    if (lines.isNotEmpty()) {
+                        kotlinx.coroutines.runBlocking {
+                            val existing = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.toSet()
+                            for (rUrl in lines) {
+                                val resolved = if (rUrl.startsWith("http")) rUrl else "https://raw.githubusercontent.com/LikDev-256/cs3-megarepo/main/repo.json"
+                                if (!existing.contains(resolved)) {
+                                    val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
+                                    if (parsed != null) {
+                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(parsed)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
+    }
+
     private fun openCloudStream() {
+        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { syncAdminRepositories(it.token) }
         installCrashGuard()
         try {
             startActivity(Intent(this, AccountSelectActivity2::class.java))

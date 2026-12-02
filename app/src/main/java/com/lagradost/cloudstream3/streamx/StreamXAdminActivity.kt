@@ -27,10 +27,10 @@ import kotlin.concurrent.thread
 
 class StreamXAdminActivity : Activity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val bg = Color.rgb(7, 11, 20)
-    private val cardBg = Color.rgb(17, 25, 42)
+    private val bg = Color.rgb(11, 17, 32)
+    private val cardBg = Color.rgb(22, 33, 58)
     private val inputBg = Color.rgb(13, 19, 34)
-    private val borderCol = Color.rgb(44, 62, 95)
+    private val borderCol = Color.rgb(59, 82, 128)
     private val redBtn = Color.rgb(229, 9, 20)
     private val blueBtn = Color.rgb(37, 99, 235)
     private val greenBtn = Color.rgb(22, 163, 74)
@@ -356,7 +356,9 @@ class StreamXAdminActivity : Activity() {
             fsRequest("GET", "app_settings/public", null, token) { cfg, _, _ ->
                 listContainer.removeAllViews()
                 val payNum = editBox("Easypaisa Account Number & Title", strField(cfg, "paymentNumber"))
-                val waNum = editBox("Admin WhatsApp Number", strField(cfg, "whatsappNumber"))
+                val waNum = editBox("Admin WhatsApp Number (e.g. 923001234567)", strField(cfg, "whatsappNumber"))
+                val repoUrlsBox = editBox("Auto-Sync Repositories (one URL per line or megarepo)", strField(cfg, "repoUrls"))
+                val emailWebhookBox = editBox("Free Email Notification Webhook URL (Optional)", strField(cfg, "emailWebhookUrl"))
                 val priceBox = editBox("Monthly Price PKR", intField(cfg, "monthlyPricePkr", 100).toString())
                 val daysBox = editBox("Subscription Days", intField(cfg, "subscriptionDays", 30).toString())
                 val verCodeBox = editBox("Latest Version Code (increase for APK update)", intField(cfg, "latestVersionCode", 1).toString())
@@ -385,6 +387,8 @@ class StreamXAdminActivity : Activity() {
                 card.addView(boldText("Easypaisa & Subscription Settings", goldCol, 15f))
                 card.addView(payNum, matchWrap())
                 card.addView(waNum, matchWrap())
+                card.addView(repoUrlsBox, matchWrap())
+                card.addView(emailWebhookBox, matchWrap())
                 card.addView(priceBox, matchWrap())
                 card.addView(daysBox, matchWrap())
 
@@ -400,6 +404,8 @@ class StreamXAdminActivity : Activity() {
                     val fields = JSONObject()
                         .put("paymentNumber", strVal(payNum.text.toString().trim()))
                         .put("whatsappNumber", strVal(waNum.text.toString().trim()))
+                        .put("repoUrls", strVal(repoUrlsBox.text.toString().trim()))
+                        .put("emailWebhookUrl", strVal(emailWebhookBox.text.toString().trim()))
                         .put("monthlyPricePkr", intVal(priceBox.text.toString().trim().toLongOrNull() ?: 100L))
                         .put("subscriptionDays", intVal(daysBox.text.toString().trim().toLongOrNull() ?: 30L))
                         .put("latestVersionCode", intVal(verCodeBox.text.toString().trim().toLongOrNull() ?: 1L))

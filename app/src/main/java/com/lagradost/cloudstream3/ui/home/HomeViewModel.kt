@@ -338,37 +338,57 @@ class HomeViewModel : ViewModel() {
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
 
-        val activeApis = context?.filterProviderByPreferredMedia().orEmpty()
-        val reposToLoad = if (activeApis.isNotEmpty()) {
-            activeApis.map { APIRepository(it) }
+        val streamxMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            ?.getString("home_mode", "AUTO") ?: "AUTO"
+        val allApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+            com.lagradost.cloudstream3.APIHolder.apis.toList()
+        }
+        val filteredByMode = allApis.filter { api ->
+            val hasAdult = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW)
+            val isKids = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Cartoon) ||
+                api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
+                api.name.contains("kid", true) || api.name.contains("cartoon", true)
+            when (streamxMode) {
+                "ADULT" -> hasAdult
+                "KIDS" -> !hasAdult && isKids
+                else -> !hasAdult
+            }
+        }
+        val reposToLoad = if (filteredByMode.isNotEmpty()) {
+            filteredByMode.map { APIRepository(it) }
         } else {
-            listOfNotNull(repo)
+            val fallback = context?.filterProviderByPreferredMedia().orEmpty()
+            if (fallback.isNotEmpty()) fallback.map { APIRepository(it) } else listOfNotNull(repo)
         }
 
-        val aggregatedHomePages = mutableListOf<com.lagradost.cloudstream3.HomePageResponse>()
+        val aggregatedHomePages = java.util.Collections.synchronizedList(mutableListOf<com.lagradost.cloudstream3.HomePageResponse>())
         var lastFailure: Resource.Failure? = null
 
-        for (providerRepo in reposToLoad) {
-            val res = try {
-                kotlinx.coroutines.withTimeoutOrNull(12000L) {
-                    providerRepo.getMainPage(1, null)
+        kotlinx.coroutines.coroutineScope {
+            reposToLoad.map { providerRepo ->
+                kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                    val res = try {
+                        kotlinx.coroutines.withTimeoutOrNull(7000L) {
+                            providerRepo.getMainPage(1, null)
+                        }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    when (res) {
+                        is Resource.Success -> {
+                            res.value.filterNotNull().forEach { aggregatedHomePages.add(it) }
+                        }
+                        is Resource.Failure -> {
+                            lastFailure = res
+                        }
+                        else -> Unit
+                    }
                 }
-            } catch (_: Throwable) {
-                null
-            }
-            when (res) {
-                is Resource.Success -> {
-                    res.value.filterNotNull().forEach { aggregatedHomePages.add(it) }
-                }
-                is Resource.Failure -> {
-                    lastFailure = res
-                }
-                else -> Unit
-            }
+            }.forEach { it.await() }
         }
 
         val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
-            aggregatedHomePages.isNotEmpty() -> Resource.Success(aggregatedHomePages)
+            aggregatedHomePages.isNotEmpty() -> Resource.Success(aggregatedHomePages.toList())
             lastFailure != null -> lastFailure
             else -> repo?.getMainPage(1, null)
         }
