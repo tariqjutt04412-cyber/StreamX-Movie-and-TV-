@@ -671,7 +671,7 @@ class StreamXGateActivity : Activity() {
                                 if (!existing.contains(resolved)) {
                                     val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
                                     if (parsed != null) {
-                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(com.lagradost.cloudstream3.plugins.RepositoryData(parsed.name, resolved))
+                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsed.name, resolved))
                                     }
                                 }
                             }
