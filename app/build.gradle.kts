@@ -219,6 +219,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("com.google.firebase:protolite-well-known-types:18.0.0")
     implementation("io.grpc:grpc-okhttp:1.62.2")
 
     // Testing

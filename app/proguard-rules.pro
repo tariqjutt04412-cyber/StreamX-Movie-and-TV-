@@ -24,3 +24,6 @@
 -keep class com.google.firebase.** { *; }
 -keep class com.google.firestore.** { *; }
 -keep class com.google.protobuf.** { *; }
+
+-keep class com.google.type.** { *; }
+-dontwarn com.google.type.**
