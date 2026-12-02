@@ -600,7 +600,7 @@ class StreamXGateActivity : Activity() {
         val waNumView = label("Admin WhatsApp: ${whatsappNumber.ifBlank { "Loading..." }}", 13f, goldCol)
         c.addView(waNumView, matchWrap())
         withIdToken { tk ->
-            fsGet("app_settings/public", tk) { freshCfg, _ ->
+            fsGet("app_settings/public", tk) { freshCfg, _, _ ->
                 if (freshCfg != null) {
                     paymentNumber = getStringField(freshCfg, "paymentNumber") ?: paymentNumber
                     whatsappNumber = getStringField(freshCfg, "whatsappNumber") ?: whatsappNumber
@@ -671,7 +671,7 @@ class StreamXGateActivity : Activity() {
                                 if (!existing.contains(resolved)) {
                                     val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
                                     if (parsed != null) {
-                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(parsed)
+                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(com.lagradost.cloudstream3.plugins.RepositoryData(parsed.name, resolved))
                                     }
                                 }
                             }
