@@ -734,143 +734,21 @@ class StreamXGateActivity : Activity() {
                 }
 
                 var remoteRepos = ""
-                var remotePlugins = ""
                 if (conn.responseCode in 200..299) {
                     val fieldsObj = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONObject("fields")
                     remoteRepos = fieldsObj?.optJSONObject("repoUrls")?.optString("stringValue") ?: ""
-                    remotePlugins = fieldsObj?.optJSONObject("autoPluginUrls")?.optString("stringValue") ?: ""
                 }
 
-                val defaultRepo = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
-                val localRepos = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.filter { it.isNotBlank() }
-                val allRepoLines = (remoteRepos.lines() + localRepos + listOf(defaultRepo))
-                    .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                val pm = com.lagradost.cloudstream3.plugins.PluginManager
 
-                kotlinx.coroutines.runBlocking {
-                    val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
-                    val existing = rm.getRepositories().map { it.url }.toSet()
-
-                    for (rUrl in allRepoLines) {
-                        val resolved = if (rUrl.startsWith("http")) rUrl else "https://raw.githubusercontent.com/LikDev-256/cs3-megarepo/main/repo.json"
-                        if (!existing.contains(resolved)) {
-                            val parsed = rm.parseRepository(resolved)
-                            if (parsed != null) {
-                                val addM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
-                                val repoCls = addM?.parameterTypes?.firstOrNull()
-                                val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
-                                if (addM != null && ctor != null) {
-                                    val pTypes = ctor.parameterTypes
-                                    val args = arrayOfNulls<Any>(pTypes.size)
-                                    for (idx in pTypes.indices) {
-                                        args[idx] = when (idx) {
-                                            0 -> parsed.name
-                                            1 -> resolved
-                                            else -> if (pTypes[idx] == Boolean::class.javaPrimitiveType) false else null
-                                        }
-                                    }
-                                    val repoObj = ctor.newInstance(*args)
-                                    if (addM.parameterTypes.size == 2) {
-                                        kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
-                                            addM.invoke(rm, repoObj, cont)
-                                        }
-                                    } else {
-                                        addM.invoke(rm, repoObj)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Tamam repositories se plugin catalog parhein (Name -> Direct .cs3 Download URL)
-                    val catalogMap = linkedMapOf<String, String>()
-                    for (rUrl in allRepoLines) {
-                        val resolved = if (rUrl.startsWith("http")) rUrl else defaultRepo
-                        val parsed = rm.parseRepository(resolved)
-                        parsed?.pluginLists?.forEach { listUrl ->
-                            try {
-                                val arr = org.json.JSONArray(java.net.URL(listUrl).readText())
-                                for (i in 0 until arr.length()) {
-                                    val obj = arr.getJSONObject(i)
-                                    val name = obj.optString("name")
-                                    val intName = obj.optString("internalName").ifBlank { name }
-                                    val dlUrl = obj.optString("url")
-                                    if (intName.isNotBlank() && dlUrl.startsWith("http")) {
-                                        catalogMap[intName] = dlUrl
-                                    }
-                                }
-                            } catch (_: Throwable) {}
-                        }
-                    }
-
-                    // Admin ke phone par jitne plugins active/downloaded hain unhein Name|URL format mein save karein
-                    val activeNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-                        com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toSet()
-                    }
-                    val mergedPluginMap = linkedMapOf<String, String>()
-                    remotePlugins.lines().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
-                        if (line.contains("|")) {
-                            val p = line.split("|", limit = 2)
-                            if (p[1].startsWith("http")) mergedPluginMap[p[0].trim()] = p[1].trim()
-                        } else {
-                            catalogMap.entries.firstOrNull { it.key.equals(line, true) }?.let {
-                                mergedPluginMap[it.key] = it.value
-                            }
-                        }
-                    }
-                    if (isAdmin && activeNames.isNotEmpty()) {
-                        catalogMap.forEach { (k, v) ->
-                            if (activeNames.any { it.equals(k, true) }) {
-                                mergedPluginMap[k] = v
-                            }
-                        }
-                    }
-                    // Agar abhi tak koi plugin list empty hai to top 30 best working plugins auto-include karein
-                    if (mergedPluginMap.isEmpty()) {
-                        catalogMap.entries.take(30).forEach { mergedPluginMap[it.key] = it.value }
-                    }
-
-                    // Har user (aur admin) ke phone par .cs3 files download karke read-only set karein aur load karein
-                    val extDir = java.io.File(filesDir, "Extensions").apply { mkdirs() }
-                    var downloadedAny = false
-                    for ((pName, pUrl) in mergedPluginMap) {
-                        val safeName = pName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                        val outFile = java.io.File(extDir, "$safeName.cs3")
-                        if (!outFile.exists() || outFile.length() < 1024L) {
-                            try {
-                                val bytes = java.net.URL(pUrl).openStream().use { it.readBytes() }
-                                if (bytes.size > 1024) {
-                                    outFile.writeBytes(bytes)
-                                    outFile.setReadOnly()
-                                    downloadedAny = true
-                                }
-                            } catch (_: Throwable) {}
-                        }
-                    }
-
-                    if (downloadedAny) {
-                        try {
-                            val pm = com.lagradost.cloudstream3.plugins.PluginManager
-                            val loadM = pm.javaClass.methods.firstOrNull { it.name == "loadAllExtensions" }
-                            if (loadM != null) {
-                                val args = loadM.parameterTypes.map { cls ->
-                                    when {
-                                        Context::class.java.isAssignableFrom(cls) -> applicationContext
-                                        cls == Boolean::class.javaPrimitiveType -> false
-                                        else -> null
-                                    }
-                                }.toTypedArray()
-                                loadM.invoke(pm, *args)
-                            }
-                        } catch (_: Throwable) {}
-                    }
-
-                    // Admin ke Firestore document mein repos aur plugins hamesha ke liye save karein
-                    if (isAdmin && !token.isNullOrBlank()) {
-                        val serializedPlugins = mergedPluginMap.entries.joinToString("\n") { "${it.key}|${it.value}" }
+                // 1. Agar Admin hai to local repositories ko Firestore mein sync karein
+                if (isAdmin && !token.isNullOrBlank()) {
+                    val localUrls = rm.getRepositories().map { it.url.trim() }.filter { it.isNotBlank() }.distinct()
+                    if (localUrls.isNotEmpty()) {
                         val fields = org.json.JSONObject()
-                            .put("repoUrls", org.json.JSONObject().put("stringValue", allRepoLines.joinToString("\n")))
-                            .put("autoPluginUrls", org.json.JSONObject().put("stringValue", serializedPlugins))
-                        val pConn = (java.net.URL("$docUrl?updateMask.fieldPaths=repoUrls&updateMask.fieldPaths=autoPluginUrls").openConnection() as java.net.HttpURLConnection).apply {
+                            .put("repoUrls", org.json.JSONObject().put("stringValue", localUrls.joinToString("\n")))
+                        val pConn = (java.net.URL("$docUrl?updateMask.fieldPaths=repoUrls").openConnection() as java.net.HttpURLConnection).apply {
                             requestMethod = "PATCH"
                             setRequestProperty("Authorization", "Bearer $token")
                             setRequestProperty("Content-Type", "application/json")
@@ -878,11 +756,117 @@ class StreamXGateActivity : Activity() {
                         }
                         pConn.outputStream.use { it.write(org.json.JSONObject().put("fields", fields).toString().toByteArray()) }
                         pConn.responseCode
+                        remoteRepos = localUrls.joinToString("\n")
+                    }
+                }
+
+                val desiredUrls = remoteRepos.lines()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .map { if (it.startsWith("http")) it else "https://raw.githubusercontent.com/LikDev-256/cs3-megarepo/main/repo.json" }
+                    .distinct()
+
+                if (desiredUrls.isEmpty()) return@thread
+
+                kotlinx.coroutines.runBlocking {
+                    val currentRepos = rm.getRepositories()
+                    val currentUrls = currentRepos.map { it.url.trim() }.toSet()
+
+                    // 2. Jo repositories Admin ne Firebase se hata di hain unhein non-admin users se remove karein
+                    if (!isAdmin) {
+                        for (repo in currentRepos) {
+                            if (!desiredUrls.contains(repo.url.trim())) {
+                                try {
+                                    rm.removeRepository(applicationContext, repo)
+                                } catch (_: Throwable) {}
+                            }
+                        }
                     }
 
-                    if (downloadedAny) {
+                    // 3. Nayi active repositories ko add karein (duplicate se bachte hue)
+                    val addM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
+                    val repoCls = addM?.parameterTypes?.firstOrNull()
+                    val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
+
+                    for (rUrl in desiredUrls) {
+                        if (currentUrls.contains(rUrl)) continue
+                        try {
+                            val parsed = rm.parseRepository(rUrl) ?: continue
+                            if (addM != null && ctor != null) {
+                                val pTypes = ctor.parameterTypes
+                                val args = arrayOfNulls<Any>(pTypes.size)
+                                for (idx in pTypes.indices) {
+                                    args[idx] = when (idx) {
+                                        0 -> parsed.name
+                                        1 -> rUrl
+                                        else -> if (pTypes[idx] == Boolean::class.javaPrimitiveType) false else null
+                                    }
+                                }
+                                val repoObj = ctor.newInstance(*args)
+                                if (addM.parameterTypes.size == 2) {
+                                    kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
+                                        addM.invoke(rm, repoObj, cont)
+                                    }
+                                } else {
+                                    addM.invoke(rm, repoObj)
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    }
+
+                    // 4. Tamam active repositories ke compatible plugins ko CloudStream ke asal mechanism se download & load karein
+                    val allActiveRepos = rm.getRepositories()
+                    val loadedApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                        com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toSet()
+                    }
+                    var anyInstalled = false
+
+                    val getRepoPluginsM = rm.javaClass.declaredMethods.firstOrNull { it.name == "getRepoPlugins" }?.apply { isAccessible = true }
+                    val dlPluginM = pm.javaClass.methods.firstOrNull { it.name == "downloadPlugin" && it.parameterTypes.size >= 3 }
+
+                    for (repo in allActiveRepos) {
+                        try {
+                            val wrappers = if (getRepoPluginsM != null) {
+                                kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<List<Any?>> { cont ->
+                                    getRepoPluginsM.invoke(rm, repo, cont)
+                                }
+                            } else emptyList()
+
+                            for (w in wrappers) {
+                                if (w == null) continue
+                                val sitePlugin = w.javaClass.methods.firstOrNull { it.name == "getPlugin" }?.invoke(w) ?: continue
+                                val pName = sitePlugin.javaClass.methods.firstOrNull { it.name == "getName" }?.invoke(sitePlugin)?.toString() ?: ""
+                                if (pName.isBlank() || loadedApis.any { it.equals(pName, true) }) continue
+
+                                if (dlPluginM != null) {
+                                    val pTypes = dlPluginM.parameterTypes
+                                    val callArgs = arrayOfNulls<Any>(pTypes.size)
+                                    for (i in pTypes.indices) {
+                                        val cls = pTypes[i]
+                                        callArgs[i] = when {
+                                            Context::class.java.isAssignableFrom(cls) -> applicationContext
+                                            cls.isInstance(sitePlugin) -> sitePlugin
+                                            cls == String::class.java -> repo.url
+                                            cls == Boolean::class.javaPrimitiveType -> false
+                                            else -> null
+                                        }
+                                    }
+                                    if (pTypes.lastOrNull()?.name?.contains("Continuation") == true) {
+                                        kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
+                                            callArgs[pTypes.size - 1] = cont
+                                            dlPluginM.invoke(pm, *callArgs)
+                                        }
+                                    } else {
+                                        dlPluginM.invoke(pm, *callArgs)
+                                    }
+                                    anyInstalled = true
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    }
+
+                    if (anyInstalled) {
                         runOnUiThread {
-                            toast("StreamX Ready: ${mergedPluginMap.size} plugins active!")
                             com.lagradost.cloudstream3.MainActivity.reloadHomeEvent.invoke(true)
                         }
                     }
