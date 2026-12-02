@@ -202,6 +202,7 @@ class StreamXGateActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        StreamXDockManager.init(application)
         window.statusBarColor = bg
         window.navigationBarColor = bg
         configurePhoneStorageDownloads()

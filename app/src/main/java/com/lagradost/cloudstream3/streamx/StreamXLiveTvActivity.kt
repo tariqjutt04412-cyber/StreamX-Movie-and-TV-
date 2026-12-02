@@ -579,8 +579,7 @@ class StreamXLiveTvActivity : Activity() {
                 mp.start()
             }
             videoView.setOnErrorListener { _, what, extra ->
-                playerErrorText.text = "Stream unavailable or failed to load (Code: $what/$extra).
-چینل اس وقت دستیاب نہیں ہے یا لنک بند ہے۔"
+                playerErrorText.text = "Stream unavailable or failed to load (Code: $what/$extra).\nچینل اس وقت دستیاب نہیں ہے یا لنک بند ہے۔"
                 playerErrorBox.visibility = View.VISIBLE
                 true
             }

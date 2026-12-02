@@ -345,7 +345,7 @@ class HomeViewModel : ViewModel() {
             listOfNotNull(repo)
         }
 
-        val aggregatedHomePages = mutableListOf<HomePageResponse>()
+        val aggregatedHomePages = mutableListOf<com.lagradost.cloudstream3.HomePageResponse>()
         var lastFailure: Resource.Failure? = null
 
         for (providerRepo in reposToLoad) {
@@ -367,7 +367,7 @@ class HomeViewModel : ViewModel() {
             }
         }
 
-        val data: Resource<List<HomePageResponse?>>? = when {
+        val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
             aggregatedHomePages.isNotEmpty() -> Resource.Success(aggregatedHomePages)
             lastFailure != null -> lastFailure
             else -> repo?.getMainPage(1, null)
@@ -380,7 +380,7 @@ class HomeViewModel : ViewModel() {
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
                     val seenTitles = HashSet<String>()
-                    val collectedSections = mutableListOf<Triple<Int, HomePageList, Boolean>>()
+                    val collectedSections = mutableListOf<Triple<Int, com.lagradost.cloudstream3.HomePageList, Boolean>>()
 
                     data.value.forEach { home ->
                         home?.items?.forEach { list ->
