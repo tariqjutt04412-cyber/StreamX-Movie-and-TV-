@@ -757,13 +757,15 @@ class StreamXGateActivity : Activity() {
                                 val repoCls = addM?.parameterTypes?.firstOrNull()
                                 val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
                                 if (addM != null && ctor != null) {
-                                    val args = ctor.parameterTypes.mapIndexed<Any?> { idx, cls ->
-                                        when (idx) {
+                                    val pTypes = ctor.parameterTypes
+                                    val args = arrayOfNulls<Any>(pTypes.size)
+                                    for (idx in pTypes.indices) {
+                                        args[idx] = when (idx) {
                                             0 -> parsed.name
                                             1 -> resolved
-                                            else -> if (cls == Boolean::class.javaPrimitiveType) false else null
+                                            else -> if (pTypes[idx] == Boolean::class.javaPrimitiveType) false else null
                                         }
-                                    }.toTypedArray()
+                                    }
                                     val repoObj = ctor.newInstance(*args)
                                     kotlinx.coroutines.runBlocking {
                                         val suspendM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
