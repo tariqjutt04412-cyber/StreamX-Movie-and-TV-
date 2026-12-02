@@ -87,7 +87,7 @@ class StreamXLiveTvActivity : Activity() {
     }
 
     private fun fsUrl(path: String) =
-        "https://firestore.googleapis.com/v1/projects/${getProjectId()}/databases/(default)/documents/$path"
+        "https://firestore.googleapis.com/v1/projects/${getProjectId()}/databases/(default)/documents/app_settings/public"
 
     private fun withToken(cb: (String?) -> Unit) {
         val u = auth.currentUser

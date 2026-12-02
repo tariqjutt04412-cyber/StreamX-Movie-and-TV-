@@ -742,18 +742,20 @@ class StreamXGateActivity : Activity() {
                 }
 
                 val defaultRepo = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
-                val allRepoLines = (remoteRepos.lines() + listOf(defaultRepo))
+                val localRepos = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.filter { it.isNotBlank() }
+                val allRepoLines = (remoteRepos.lines() + localRepos + listOf(defaultRepo))
                     .map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
                 kotlinx.coroutines.runBlocking {
-                    val existing = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.toSet()
+                    val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                    val existing = rm.getRepositories().map { it.url }.toSet()
+
                     for (rUrl in allRepoLines) {
                         val resolved = if (rUrl.startsWith("http")) rUrl else "https://raw.githubusercontent.com/LikDev-256/cs3-megarepo/main/repo.json"
                         if (!existing.contains(resolved)) {
-                            val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
+                            val parsed = rm.parseRepository(resolved)
                             if (parsed != null) {
-                                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
-                                val addM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" && it.parameterTypes.size == 1 }
+                                val addM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
                                 val repoCls = addM?.parameterTypes?.firstOrNull()
                                 val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
                                 if (addM != null && ctor != null) {
@@ -767,113 +769,107 @@ class StreamXGateActivity : Activity() {
                                         }
                                     }
                                     val repoObj = ctor.newInstance(*args)
-                                    kotlinx.coroutines.runBlocking {
-                                        val suspendM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
-                                        if (suspendM != null && suspendM.parameterTypes.size == 2) {
-                                            kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
-                                                suspendM.invoke(rm, repoObj, cont)
-                                            }
+                                    if (addM.parameterTypes.size == 2) {
+                                        kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
+                                            addM.invoke(rm, repoObj, cont)
                                         }
+                                    } else {
+                                        addM.invoke(rm, repoObj)
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Admin ke phone par jitne plugins active hain unke direct .cs3 URLs nikalein
-                    val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-                        com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toSet()
-                    }
-                    val adminActivePairs = mutableListOf<Pair<String, String>>()
-                    if (isAdmin && loadedNames.isNotEmpty()) {
-                        for (rUrl in allRepoLines) {
-                            val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(rUrl)
-                            parsed?.pluginLists?.forEach { listUrl ->
-                                try {
-                                    val arr = org.json.JSONArray(java.net.URL(listUrl).readText())
-                                    for (i in 0 until arr.length()) {
-                                        val obj = arr.getJSONObject(i)
-                                        val name = obj.optString("name")
-                                        val intName = obj.optString("internalName").ifBlank { name }
-                                        val dlUrl = obj.optString("url")
-                                        if (dlUrl.isNotBlank() && loadedNames.any { it.equals(name, true) || it.equals(intName, true) }) {
-                                            adminActivePairs.add(intName to dlUrl)
-                                        }
-                                    }
-                                } catch (_: Throwable) {}
-                            }
-                        }
-                    }
-
-                    val pluginPairs = mutableListOf<Pair<String, String>>()
-                    remotePlugins.lines().map { it.trim() }.filter { it.contains("|") }.forEach { line ->
-                        val p = line.split("|", limit = 2)
-                        pluginPairs.add(p[0].trim() to p[1].trim())
-                    }
-                    adminActivePairs.forEach { pair ->
-                        if (pluginPairs.none { it.first.equals(pair.first, true) }) pluginPairs.add(pair)
-                    }
-
-                    // Agar abhi tak koi plugin list nahi bani to defaultRepo ke top working plugins auto-download karein
-                    if (pluginPairs.isEmpty()) {
-                        val parsedDef = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(defaultRepo)
-                        parsedDef?.pluginLists?.take(1)?.forEach { listUrl ->
+                    // Tamam repositories se plugin catalog parhein (Name -> Direct .cs3 Download URL)
+                    val catalogMap = linkedMapOf<String, String>()
+                    for (rUrl in allRepoLines) {
+                        val resolved = if (rUrl.startsWith("http")) rUrl else defaultRepo
+                        val parsed = rm.parseRepository(resolved)
+                        parsed?.pluginLists?.forEach { listUrl ->
                             try {
                                 val arr = org.json.JSONArray(java.net.URL(listUrl).readText())
-                                for (i in 0 until minOf(arr.length(), 30)) {
+                                for (i in 0 until arr.length()) {
                                     val obj = arr.getJSONObject(i)
-                                    val intName = obj.optString("internalName").ifBlank { obj.optString("name") }
+                                    val name = obj.optString("name")
+                                    val intName = obj.optString("internalName").ifBlank { name }
                                     val dlUrl = obj.optString("url")
-                                    if (intName.isNotBlank() && dlUrl.isNotBlank()) {
-                                        pluginPairs.add(intName to dlUrl)
+                                    if (intName.isNotBlank() && dlUrl.startsWith("http")) {
+                                        catalogMap[intName] = dlUrl
                                     }
                                 }
                             } catch (_: Throwable) {}
                         }
                     }
 
-                    // CloudStream ke asal Extensions folders mein .cs3 files download karein taake bina manual download ke load hon
-                    val extDirs = listOf(
-                        java.io.File(filesDir, "Extensions"),
-                        java.io.File(filesDir, "Extensions/StreamXAuto")
-                    ).onEach { it.mkdirs() }
+                    // Admin ke phone par jitne plugins active/downloaded hain unhein Name|URL format mein save karein
+                    val activeNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                        com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toSet()
+                    }
+                    val mergedPluginMap = linkedMapOf<String, String>()
+                    remotePlugins.lines().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+                        if (line.contains("|")) {
+                            val p = line.split("|", limit = 2)
+                            if (p[1].startsWith("http")) mergedPluginMap[p[0].trim()] = p[1].trim()
+                        } else {
+                            catalogMap.entries.firstOrNull { it.key.equals(line, true) }?.let {
+                                mergedPluginMap[it.key] = it.value
+                            }
+                        }
+                    }
+                    if (isAdmin && activeNames.isNotEmpty()) {
+                        catalogMap.forEach { (k, v) ->
+                            if (activeNames.any { it.equals(k, true) }) {
+                                mergedPluginMap[k] = v
+                            }
+                        }
+                    }
+                    // Agar abhi tak koi plugin list empty hai to top 30 best working plugins auto-include karein
+                    if (mergedPluginMap.isEmpty()) {
+                        catalogMap.entries.take(30).forEach { mergedPluginMap[it.key] = it.value }
+                    }
 
-                    var anyNew = false
-                    for ((pName, pUrl) in pluginPairs) {
-                        val target = java.io.File(extDirs[0], "$pName.cs3")
-                        if (!target.exists() || target.length() < 1024L) {
+                    // Har user (aur admin) ke phone par .cs3 files download karke read-only set karein aur load karein
+                    val extDir = java.io.File(filesDir, "Extensions").apply { mkdirs() }
+                    var downloadedAny = false
+                    for ((pName, pUrl) in mergedPluginMap) {
+                        val safeName = pName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                        val outFile = java.io.File(extDir, "$safeName.cs3")
+                        if (!outFile.exists() || outFile.length() < 1024L) {
                             try {
                                 val bytes = java.net.URL(pUrl).openStream().use { it.readBytes() }
                                 if (bytes.size > 1024) {
-                                    target.writeBytes(bytes)
-                                    anyNew = true
+                                    outFile.writeBytes(bytes)
+                                    outFile.setReadOnly()
+                                    downloadedAny = true
                                 }
                             } catch (_: Throwable) {}
                         }
                     }
 
-                    // Downloaded .cs3 files ko reflection se PluginManager ke loadAllExtensions se load karwayein
-                    if (anyNew) {
+                    if (downloadedAny) {
                         try {
                             val pm = com.lagradost.cloudstream3.plugins.PluginManager
-                            val m = pm.javaClass.methods.firstOrNull { it.name == "loadAllExtensions" }
-                            if (m != null) {
-                                val args = m.parameterTypes.map { cls ->
+                            val loadM = pm.javaClass.methods.firstOrNull { it.name == "loadAllExtensions" }
+                            if (loadM != null) {
+                                val args = loadM.parameterTypes.map { cls ->
                                     when {
-                                        Context::class.java.isAssignableFrom(cls) -> this@StreamXGateActivity
+                                        Context::class.java.isAssignableFrom(cls) -> applicationContext
                                         cls == Boolean::class.javaPrimitiveType -> false
                                         else -> null
                                     }
                                 }.toTypedArray()
-                                m.invoke(pm, *args)
+                                loadM.invoke(pm, *args)
                             }
                         } catch (_: Throwable) {}
                     }
 
-                    if (isAdmin && !token.isNullOrBlank() && (allRepoLines.isNotEmpty() || pluginPairs.isNotEmpty())) {
+                    // Admin ke Firestore document mein repos aur plugins hamesha ke liye save karein
+                    if (isAdmin && !token.isNullOrBlank()) {
+                        val serializedPlugins = mergedPluginMap.entries.joinToString("\n") { "${it.key}|${it.value}" }
                         val fields = org.json.JSONObject()
                             .put("repoUrls", org.json.JSONObject().put("stringValue", allRepoLines.joinToString("\n")))
-                            .put("autoPluginUrls", org.json.JSONObject().put("stringValue", pluginPairs.distinctBy { it.first }.joinToString("\n") { "${it.first}|${it.second}" }))
+                            .put("autoPluginUrls", org.json.JSONObject().put("stringValue", serializedPlugins))
                         val pConn = (java.net.URL("$docUrl?updateMask.fieldPaths=repoUrls&updateMask.fieldPaths=autoPluginUrls").openConnection() as java.net.HttpURLConnection).apply {
                             requestMethod = "PATCH"
                             setRequestProperty("Authorization", "Bearer $token")
@@ -884,9 +880,9 @@ class StreamXGateActivity : Activity() {
                         pConn.responseCode
                     }
 
-                    if (anyNew) {
+                    if (downloadedAny) {
                         runOnUiThread {
-                            toast("All StreamX plugins downloaded & activated!")
+                            toast("StreamX Ready: ${mergedPluginMap.size} plugins active!")
                             com.lagradost.cloudstream3.MainActivity.reloadHomeEvent.invoke(true)
                         }
                     }
