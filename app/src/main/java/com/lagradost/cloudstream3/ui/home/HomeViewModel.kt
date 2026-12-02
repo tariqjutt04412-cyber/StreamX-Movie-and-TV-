@@ -345,13 +345,14 @@ class HomeViewModel : ViewModel() {
         }
         val filteredByMode = allApis.filter { api ->
             val hasAdult = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW)
+            val isLive = api.supportedTypes.size == 1 && api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live)
             val isKids = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Cartoon) ||
                 api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
                 api.name.contains("kid", true) || api.name.contains("cartoon", true)
             when (streamxMode) {
                 "ADULT" -> hasAdult
-                "KIDS" -> !hasAdult && isKids
-                else -> !hasAdult
+                "KIDS" -> !hasAdult && !isLive && isKids
+                else -> !hasAdult && !isLive // Auto: A-to-Z Movies, Series, Dramas, Anime, Cartoons (Live TV & 18+ alag)
             }
         }
         val reposToLoad = if (filteredByMode.isNotEmpty()) {
