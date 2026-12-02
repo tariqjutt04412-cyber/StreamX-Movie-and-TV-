@@ -76,7 +76,7 @@ object StreamXDockManager {
             .putBoolean("adult_mode", newMode == "ADULT")
             .apply()
         PreferenceManager.getDefaultSharedPreferences(activity).edit()
-            .putBoolean(activity.getString(R.string.enable_nsfw_on_providers_key), newMode == "ADULT")
+            .putBoolean(activity.getString(R.string.enable_nsfw_on_providers_key), true)
             .apply()
         Toast.makeText(activity, "Switched to $label", Toast.LENGTH_SHORT).show()
         MainActivity.reloadHomeEvent.invoke(true)

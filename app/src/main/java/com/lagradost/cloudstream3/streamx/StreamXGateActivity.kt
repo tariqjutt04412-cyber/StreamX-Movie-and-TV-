@@ -205,6 +205,7 @@ class StreamXGateActivity : Activity() {
         StreamXDockManager.init(application)
         val sp = getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         if (!sp.contains("home_mode")) sp.edit().putString("home_mode", "AUTO").apply()
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit().putBoolean(getString(com.lagradost.cloudstream3.R.string.enable_nsfw_on_providers_key), true).apply()
         window.statusBarColor = bg
         window.navigationBarColor = bg
         configurePhoneStorageDownloads()
@@ -658,10 +659,10 @@ class StreamXGateActivity : Activity() {
                 val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
 
                 if (isAdmin && !token.isNullOrBlank()) {
-                    // Admin ke phone mein jitni repositories aur downloaded plugins hain sab Firebase par auto-save karein
-                    val localRepos = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.filter { it.isNotBlank() }
-                    val localPlugins = synchronized(com.lagradost.cloudstream3.plugins.PluginManager.plugins) {
-                        com.lagradost.cloudstream3.plugins.PluginManager.plugins.values.mapNotNull { it.filePath }
+                    val localRepos = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories()
+                        .map { it.url }.filter { it.isNotBlank() }
+                    val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                        com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toSet()
                     }
                     val pluginUrls = mutableListOf<String>()
                     kotlinx.coroutines.runBlocking {
@@ -669,13 +670,13 @@ class StreamXGateActivity : Activity() {
                             val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(rUrl)
                             parsed?.pluginLists?.forEach { listUrl ->
                                 try {
-                                    val txt = java.net.URL(listUrl).readText()
-                                    val arr = org.json.JSONArray(txt)
+                                    val arr = org.json.JSONArray(java.net.URL(listUrl).readText())
                                     for (i in 0 until arr.length()) {
                                         val obj = arr.getJSONObject(i)
-                                        val intName = obj.optString("internalName")
+                                        val name = obj.optString("name")
+                                        val intName = obj.optString("internalName").ifBlank { name }
                                         val dlUrl = obj.optString("url")
-                                        if (dlUrl.isNotBlank() && localPlugins.any { it.contains(intName, true) }) {
+                                        if (dlUrl.isNotBlank() && (loadedNames.any { it.equals(name, true) || it.equals(intName, true) })) {
                                             pluginUrls.add("$intName|$dlUrl")
                                         }
                                     }
@@ -706,18 +707,31 @@ class StreamXGateActivity : Activity() {
                     }
                 }
 
-                // Har user (aur admin) ke phone mein Firebase se repositories aur .cs3 plugins auto-download & load karein
                 val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000
                     if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
                 }
                 if (conn.responseCode in 200..299) {
-                    val json = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                    val fieldsObj = json.optJSONObject("fields")
+                    val fieldsObj = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONObject("fields")
                     val repoUrls = fieldsObj?.optJSONObject("repoUrls")?.optString("stringValue") ?: ""
                     val autoPlugins = fieldsObj?.optJSONObject("autoPluginUrls")?.optString("stringValue") ?: ""
                     val lines = repoUrls.lines().map { it.trim() }.filter { it.isNotBlank() }
                     val pluginLines = autoPlugins.lines().map { it.trim() }.filter { it.contains("|") }
+
+                    val dir = java.io.File(filesDir, "Extensions/StreamXAuto").apply { mkdirs() }
+                    for (pLine in pluginLines) {
+                        val parts = pLine.split("|", limit = 2)
+                        val pName = parts[0].trim().ifBlank { "plugin" }
+                        val pUrl = parts[1].trim()
+                        val outFile = java.io.File(dir, "$pName.cs3")
+                        if (!outFile.exists() || outFile.length() < 1024L) {
+                            try {
+                                java.net.URL(pUrl).openStream().use { inp ->
+                                    outFile.outputStream().use { out -> inp.copyTo(out) }
+                                }
+                            } catch (_: Throwable) {}
+                        }
+                    }
 
                     kotlinx.coroutines.runBlocking {
                         val existing = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().map { it.url }.toSet()
@@ -726,37 +740,16 @@ class StreamXGateActivity : Activity() {
                             if (!existing.contains(resolved)) {
                                 val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
                                 if (parsed != null) {
-                                    com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(
-                                        com.lagradost.cloudstream3.plugins.RepositoryData(parsed.name, resolved)
-                                    )
+                                    val repoDataObj = com.lagradost.cloudstream3.plugins.RepositoryManager.getRepositories().firstOrNull()?.copy(name = parsed.name, url = resolved)
+                                    if (repoDataObj != null) {
+                                        com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(repoDataObj)
+                                    }
                                 }
                             }
                         }
-
-                        if (pluginLines.isNotEmpty()) {
-                            val dir = java.io.File(filesDir, "Extensions/StreamXAuto").apply { mkdirs() }
-                            var installedAny = false
-                            for (pLine in pluginLines) {
-                                val parts = pLine.split("|", limit = 2)
-                                val pName = parts[0].trim().ifBlank { "plugin" }
-                                val pUrl = parts[1].trim()
-                                val outFile = java.io.File(dir, "$pName.cs3")
-                                if (!outFile.exists() || outFile.length() < 1024L) {
-                                    try {
-                                        java.net.URL(pUrl).openStream().use { inp ->
-                                            outFile.outputStream().use { out -> inp.copyTo(out) }
-                                        }
-                                        installedAny = true
-                                    } catch (_: Throwable) {}
-                                }
-                            }
-                            if (installedAny) {
-                                com.lagradost.cloudstream3.plugins.PluginManager.loadAllExtensions(this@StreamXGateActivity, false)
-                                runOnUiThread {
-                                    com.lagradost.cloudstream3.MainActivity.reloadHomeEvent.invoke(true)
-                                }
-                            }
-                        }
+                    }
+                    runOnUiThread {
+                        com.lagradost.cloudstream3.MainActivity.reloadHomeEvent.invoke(true)
                     }
                 }
             } catch (_: Throwable) {}
