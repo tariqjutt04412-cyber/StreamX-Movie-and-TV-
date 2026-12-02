@@ -11,3 +11,9 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.compose.multiplatform) apply false
 }
+
+subprojects {
+    configurations.all {
+        exclude(group = "com.google.firebase", module = "protolite-well-known-types")
+    }
+}
