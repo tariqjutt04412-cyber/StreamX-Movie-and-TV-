@@ -338,21 +338,87 @@ class HomeViewModel : ViewModel() {
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
 
-        when (val data = repo?.getMainPage(1, null)) {
+        val activeApis = context?.filterProviderByPreferredMedia().orEmpty()
+        val reposToLoad = if (activeApis.isNotEmpty()) {
+            activeApis.map { APIRepository(it) }
+        } else {
+            listOfNotNull(repo)
+        }
+
+        val aggregatedHomePages = mutableListOf<HomePageResponse>()
+        var lastFailure: Resource.Failure? = null
+
+        for (providerRepo in reposToLoad) {
+            val res = try {
+                kotlinx.coroutines.withTimeoutOrNull(12000L) {
+                    providerRepo.getMainPage(1, null)
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            when (res) {
+                is Resource.Success -> {
+                    res.value.filterNotNull().forEach { aggregatedHomePages.add(it) }
+                }
+                is Resource.Failure -> {
+                    lastFailure = res
+                }
+                else -> Unit
+            }
+        }
+
+        val data: Resource<List<HomePageResponse?>>? = when {
+            aggregatedHomePages.isNotEmpty() -> Resource.Success(aggregatedHomePages)
+            lastFailure != null -> lastFailure
+            else -> repo?.getMainPage(1, null)
+        }
+
+        when (data) {
             is Resource.Success -> {
                 try {
                     expandable.clear()
+                    val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
+                    val seenUrls = HashSet<String>()
+                    val seenTitles = HashSet<String>()
+                    val collectedSections = mutableListOf<Triple<Int, HomePageList, Boolean>>()
+
                     data.value.forEach { home ->
                         home?.items?.forEach { list ->
                             val filteredList =
                                 context?.filterHomePageListByFilmQuality(list) ?: list
-                            expandable[list.name] =
+                            val dedupedItems = filteredList.list.filter { item ->
+                                val normTitle = item.name.trim().lowercase()
+                                val isNewUrl = seenUrls.add(item.url)
+                                val isNewTitle = normTitle.isBlank() || seenTitles.add(normTitle)
+                                isNewUrl && isNewTitle
+                            }.sortedByDescending { item ->
+                                if (hindiRegex.containsMatchIn(item.name)) 1 else 0
+                            }
+                            if (dedupedItems.isNotEmpty()) {
+                                val titleMatch = hindiRegex.containsMatchIn(list.name)
+                                val hindiItemCount = dedupedItems.count { hindiRegex.containsMatchIn(it.name) }
+                                val priorityScore = (if (titleMatch) 100 else 0) + hindiItemCount
+                                collectedSections.add(
+                                    Triple(
+                                        priorityScore,
+                                        filteredList.copy(list = dedupedItems),
+                                        home.hasNext
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    collectedSections.sortedByDescending { it.first }.forEach { (_, sectionList, hasNext) ->
+                        val existing = expandable[sectionList.name]
+                        if (existing != null) {
+                            existing.list.list.addAll(sectionList.list)
+                        } else {
+                            expandable[sectionList.name] =
                                 ExpandableHomepageList(
-                                    filteredList.copy(
-                                        list = CopyOnWriteArrayList(
-                                            filteredList.list
-                                        )
-                                    ), 1, home.hasNext
+                                    sectionList.copy(
+                                        list = CopyOnWriteArrayList(sectionList.list)
+                                    ), 1, hasNext
                                 )
                         }
                     }

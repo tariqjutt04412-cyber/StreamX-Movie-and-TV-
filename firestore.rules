@@ -1,67 +1,56 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isSignedIn() {
+      return request.auth != null;
+    }
     function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin" ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username.matches("(?i)^TARIQ$")
+      );
     }
 
-    match /admins/{uid} {
-      allow get: if isSelf(uid);
-      allow list, create, update, delete: if false;
-    }
-
-    match /users/{uid} {
-      allow create: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['uid','username','email','createdAt','accountStatus'])
-        && request.resource.data.uid == uid
-        && request.resource.data.accountStatus == 'pending';
-      allow read: if isSelf(uid) || isAdmin();
-      allow update: if isAdmin() || (isSelf(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username']));
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.role == "customer"
+        && request.resource.data.accountStatus == "pending";
+      allow update: if isAdmin() || (
+        isSignedIn() && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.accountStatus == resource.data.accountStatus
+      );
       allow delete: if isAdmin();
     }
 
-    match /subscriptions/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
+    match /subscriptions/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow write: if isAdmin();
     }
 
     match /payments/{paymentId} {
-      allow create: if signedIn()
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['userId','username','amountPkr','method','reference','status','createdAt']);
-      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+        && request.resource.data.status == "pending";
       allow update, delete: if isAdmin();
     }
 
-    match /app_settings/{document} {
-      allow read: if signedIn();
+    match /app_settings/{docId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
-    match /announcements/{document} {
-      allow read: if signedIn();
+
+    match /iptv_channels/{channelId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
-    match /iptv_playlists/{document} {
-      allow read: if signedIn() && resource.data.enabled == true || isAdmin();
+
+    match /iptv_playlists/{playlistId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
-    }
-    match /iptv_channels/{document} {
-      allow read: if signedIn() && resource.data.enabled == true || isAdmin();
-      allow write: if isAdmin();
-    }
-    match /sources/{document} {
-      allow read: if signedIn() && resource.data.enabled == true || isAdmin();
-      allow write: if isAdmin();
-    }
-    match /watch_history/{uid}/items/{itemId} {
-      allow read, write: if isSelf(uid) || isAdmin();
-    }
-    match /watchlists/{uid}/items/{itemId} {
-      allow read, write: if isSelf(uid) || isAdmin();
     }
   }
 }
