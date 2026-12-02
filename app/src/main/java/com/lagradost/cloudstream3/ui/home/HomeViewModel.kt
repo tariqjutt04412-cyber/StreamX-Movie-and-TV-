@@ -364,12 +364,15 @@ class HomeViewModel : ViewModel() {
         val aggregatedHomePages = java.util.Collections.synchronizedList(mutableListOf<com.lagradost.cloudstream3.HomePageResponse>())
         var lastFailure: Resource.Failure? = null
 
-        kotlinx.coroutines.coroutineScope {
-            reposToLoad.map { providerRepo ->
-                async(kotlinx.coroutines.Dispatchers.IO) {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        try {
+            val futures = reposToLoad.map { providerRepo ->
+                pool.submit {
                     val res = try {
-                        kotlinx.coroutines.withTimeoutOrNull(7000L) {
-                            providerRepo.getMainPage(1, null)
+                        kotlinx.coroutines.runBlocking {
+                            kotlinx.coroutines.withTimeoutOrNull(7000L) {
+                                providerRepo.getMainPage(1, null)
+                            }
                         }
                     } catch (_: Throwable) {
                         null
@@ -384,7 +387,10 @@ class HomeViewModel : ViewModel() {
                         else -> Unit
                     }
                 }
-            }.forEach { it.await() }
+            }
+            futures.forEach { try { it.get(9, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Throwable) {} }
+        } finally {
+            pool.shutdownNow()
         }
 
         val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
