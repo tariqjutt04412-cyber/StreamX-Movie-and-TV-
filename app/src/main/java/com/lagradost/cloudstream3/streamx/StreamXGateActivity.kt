@@ -752,8 +752,11 @@ class StreamXGateActivity : Activity() {
                         if (!existing.contains(resolved)) {
                             val parsed = com.lagradost.cloudstream3.plugins.RepositoryManager.parseRepository(resolved)
                             if (parsed != null) {
-                                val ctor = com.lagradost.cloudstream3.plugins.RepositoryData::class.java.constructors.firstOrNull { it.parameterTypes.size >= 2 }
-                                val repoObj = if (ctor != null) {
+                                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                                val addM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" && it.parameterTypes.size == 1 }
+                                val repoCls = addM?.parameterTypes?.firstOrNull()
+                                val ctor = repoCls?.constructors?.firstOrNull { it.parameterTypes.size >= 2 }
+                                if (addM != null && ctor != null) {
                                     val args = ctor.parameterTypes.mapIndexed { idx, cls ->
                                         when (idx) {
                                             0 -> parsed.name
@@ -761,10 +764,15 @@ class StreamXGateActivity : Activity() {
                                             else -> if (cls == Boolean::class.javaPrimitiveType) false else null
                                         }
                                     }.toTypedArray()
-                                    ctor.newInstance(*args) as? com.lagradost.cloudstream3.plugins.RepositoryData
-                                } else null
-                                if (repoObj != null) {
-                                    com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(repoObj)
+                                    val repoObj = ctor.newInstance(*args)
+                                    kotlinx.coroutines.runBlocking {
+                                        val suspendM = rm.javaClass.methods.firstOrNull { it.name == "addRepository" }
+                                        if (suspendM != null && suspendM.parameterTypes.size == 2) {
+                                            kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
+                                                suspendM.invoke(rm, repoObj, cont)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
