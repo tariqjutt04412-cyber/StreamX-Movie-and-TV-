@@ -6,13 +6,17 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.ui.home.HomeViewModel
 
 object StreamXDockManager {
     private var initialized = false
+    private var autoTriggered = false
 
     fun init(app: Application) {
         if (initialized) return
@@ -20,7 +24,14 @@ object StreamXDockManager {
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {
+                // Purane floating side buttons agar kisi view mein hon to hide kar dein
+                try {
+                    val decor = activity.window.decorView as? ViewGroup
+                    decor?.findViewWithTag<View>("streamx_side_dock")?.visibility = View.GONE
+                    decor?.findViewWithTag<View>("streamx_mode_bar")?.visibility = View.GONE
+                } catch (_: Throwable) {}
+            }
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
@@ -28,13 +39,26 @@ object StreamXDockManager {
         })
     }
 
+    fun ensureAutoLoaded(context: Context, vm: HomeViewModel) {
+        if (autoTriggered) return
+        autoTriggered = true
+        val prefs = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
+        if (!prefs.contains("home_mode")) {
+            prefs.edit().putString("home_mode", "AUTO").apply()
+        }
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putBoolean(context.getString(R.string.enable_nsfw_on_providers_key), true)
+            .apply()
+        vm.loadAndCancel("Random", forceReload = true, fromUI = false)
+    }
+
     fun getCurrentModeLabel(context: Context): String {
         val mode = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
             .getString("home_mode", "AUTO") ?: "AUTO"
         return when (mode) {
             "KIDS" -> "🧒 Kids"
-            "ADULT" -> "🔞 18+"
-            else -> "⚡ Auto"
+            "ADULT" -> "🔞 NSFW (18+)"
+            else -> "⚡ Auto (All)"
         }
     }
 
@@ -44,7 +68,7 @@ object StreamXDockManager {
         val items = mutableListOf(
             "⚡ Auto (All Movies & Dramas)",
             "🧒 Kids Mode (Cartoons & Family)",
-            "🔞 18+ Adult Mode",
+            "🔞 NSFW (18+ Links Only)",
             "📺 Live TV (IPTV Channels)",
             "🎵 Music, Qawwali & Naat",
             "👤 My Account & VIP Status"
@@ -54,12 +78,12 @@ object StreamXDockManager {
         }
 
         AlertDialog.Builder(activity)
-            .setTitle("STREAMX MENU")
+            .setTitle("STREAMX HUB")
             .setItems(items.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> switchHomeMode(activity, "AUTO", "⚡ Auto (All Movies)")
                     1 -> switchHomeMode(activity, "KIDS", "🧒 Kids Mode")
-                    2 -> switchHomeMode(activity, "ADULT", "🔞 18+ Adult Mode")
+                    2 -> switchHomeMode(activity, "ADULT", "🔞 NSFW (18+)")
                     3 -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
                     4 -> activity.startActivity(Intent(activity, StreamXMusicActivity::class.java))
                     5 -> activity.startActivity(Intent(activity, StreamXUserDashboardActivity::class.java))

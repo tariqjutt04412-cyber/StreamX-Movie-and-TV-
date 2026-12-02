@@ -620,9 +620,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
     }
 
     private val apiChangeClickListener = View.OnClickListener { view ->
-        view.context.selectHomepage(currentApiName) { api ->
-            homeViewModel.loadAndCancel(api, forceReload = true, fromUI = true)
-        }
+        activity?.let { act -> com.lagradost.cloudstream3.streamx.StreamXDockManager.showHomeHubMenu(act) }
         /*val validAPIs = view.context?.filterProviderByPreferredMedia()?.toMutableList() ?: mutableListOf()
 
         validAPIs.add(0, randomApi)
@@ -699,6 +697,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             homeMasterRecycler.adapter = homeMasterAdapter
 
             homeApiFab.isVisible = isLayout(PHONE)
+        context?.let { com.lagradost.cloudstream3.streamx.StreamXDockManager.ensureAutoLoaded(it, homeViewModel) }
 
             homePreviewReloadProvider.setOnClickListener {
                 homeViewModel.loadAndCancel(

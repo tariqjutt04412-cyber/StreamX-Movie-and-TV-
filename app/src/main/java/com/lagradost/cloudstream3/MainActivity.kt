@@ -2122,7 +2122,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
 
                     dock.addView(makeSidePill("📺 Live TV", android.graphics.Color.argb(220, 229, 9, 20)) {
-                        startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXLiveTvActivity::class.java))
+// removed old overlay
                     })
                     dock.addView(makeSidePill("👤 Account", android.graphics.Color.argb(215, 37, 99, 235)) {
                         startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXUserDashboardActivity::class.java))
