@@ -1,4 +1,5 @@
 package com.lagradost.cloudstream3.streamx
+import kotlinx.coroutines.launch
 
 import android.app.Activity
 import android.content.Context
@@ -331,8 +332,10 @@ class StreamXLiveTvActivity : Activity() {
         }
     }
 
+    private var lastIptvError: String = ""
+
     private fun loadAllIptvSources() {
-        thread {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val loaded = java.util.Collections.synchronizedList(mutableListOf<LiveChannel>())
             fun publishChannels() {
                 val snapshot = synchronized(loaded) { loaded.distinctBy { it.streamUrl } }
@@ -356,8 +359,19 @@ class StreamXLiveTvActivity : Activity() {
                 "https://iptv-org.github.io/iptv/languages/urd.m3u" to "Pakistan"
             )
             for ((url, country) in priorityPlaylists) {
-                loaded.addAll(parseM3uPlaylist(url, country))
+                loaded.addAll(parseM3uPlaylistSuspend(url, country))
                 publishChannels()
+            }
+
+            if (loaded.isEmpty()) {
+                runOnUiThread {
+                    android.widget.Toast.makeText(
+                        this@StreamXLiveTvActivity,
+                        "Live TV Error: ${lastIptvError.ifBlank { "No channels returned" }}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    renderChannels()
+                }
             }
 
             val otherPlaylists = listOf(
@@ -369,7 +383,7 @@ class StreamXLiveTvActivity : Activity() {
                 "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All"
             )
             for ((url, country) in otherPlaylists) {
-                loaded.addAll(parseM3uPlaylist(url, country))
+                loaded.addAll(parseM3uPlaylistSuspend(url, country))
                 publishChannels()
             }
 
@@ -408,9 +422,9 @@ class StreamXLiveTvActivity : Activity() {
         }
     }
 
-    private fun httpGetJson(urlStr: String, token: String?): JSONObject? {
+    private fun httpGetJson(urlStr: String, token: String?): org.json.JSONObject? {
         return try {
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val conn = (java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
                 readTimeout = 10000
@@ -418,58 +432,71 @@ class StreamXLiveTvActivity : Activity() {
             }
             if (conn.responseCode in 200..299) {
                 val txt = conn.inputStream.bufferedReader().use { it.readText() }
-                JSONObject(txt)
+                org.json.JSONObject(txt)
             } else null
         } catch (_: Throwable) { null }
     }
 
-    private fun parseM3uPlaylist(m3uUrl: String, defaultCountry: String): List<LiveChannel> {
-        val result = mutableListOf<LiveChannel>()
-        try {
-            var currentUrl = m3uUrl.trim()
-            var conn: HttpURLConnection? = null
-            for (hop in 0..4) {
-                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    instanceFollowRedirects = true
-                    connectTimeout = 15000
-                    readTimeout = 20000
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) StreamX-IPTV/1.0")
-                    setRequestProperty("Accept", "*/*")
-                }
-                val code = c.responseCode
-                if (code in 300..399) {
-                    val loc = c.getHeaderField("Location") ?: break
-                    currentUrl = URL(URL(currentUrl), loc).toString()
-                    c.disconnect()
-                    continue
-                }
-                conn = c
-                break
+    private suspend fun parseM3uPlaylistSuspend(m3uUrl: String, defaultCountry: String): List<LiveChannel> {
+        return try {
+            val resp = com.lagradost.cloudstream3.app.get(
+                m3uUrl,
+                headers = mapOf("User-Agent" to "Mozilla/5.0 (Linux; Android 13) StreamX-IPTV/1.0"),
+                timeout = 20L
+            )
+            if (resp.code !in 200..299 || resp.text.isBlank()) {
+                lastIptvError = "HTTP ${resp.code} on ${m3uUrl.substringAfterLast("/")}"
+                return parseM3uPlaylist(m3uUrl, defaultCountry)
             }
-            if (conn == null || conn.responseCode !in 200..299) return emptyList()
-            val lines = conn.inputStream.bufferedReader().readLines()
-            var pendingName = ""
-            var pendingCountry = defaultCountry
-            var pendingCategory = "Entertainment"
-            var pendingLogo = ""
+            parseM3uText(resp.text, defaultCountry)
+        } catch (e: Throwable) {
+            lastIptvError = "${e.javaClass.simpleName}: ${e.message}"
+            parseM3uPlaylist(m3uUrl, defaultCountry)
+        }
+    }
 
-            for (rawLine in lines) {
-                val line = rawLine.trim().removePrefix("\ufeff")
-                if (line.startsWith("#EXTINF")) {
-                    pendingName = line.substringAfterLast(",").trim().ifBlank { "Live Channel" }
-                    pendingLogo = Regex("""tvg-logo="([^"]*)"""").find(line)?.groupValues?.getOrNull(1) ?: ""
-                    val rawCountry = Regex("""tvg-country="([^"]*)"""").find(line)?.groupValues?.getOrNull(1) ?: ""
-                    val rawGroup = Regex("""group-title="([^"]*)"""").find(line)?.groupValues?.getOrNull(1) ?: ""
-                    pendingCountry = detectCountry(rawCountry, rawGroup, pendingName, defaultCountry)
-                    pendingCategory = detectCategory(rawGroup, pendingName)
-                } else if (line.startsWith("http://") || line.startsWith("https://")) {
-                    val id = "m3u_${line.hashCode()}"
-                    result.add(LiveChannel(id, pendingName.ifBlank { "Channel" }, pendingCountry, pendingCategory, line, pendingLogo))
-                    pendingName = ""
-                }
+    private fun parseM3uPlaylist(m3uUrl: String, defaultCountry: String): List<LiveChannel> {
+        return try {
+            val conn = (java.net.URL(m3uUrl).openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) StreamX-IPTV/1.0")
             }
-        } catch (_: Throwable) {}
+            if (conn.responseCode !in 200..299) {
+                lastIptvError = "HTTP ${conn.responseCode} on ${m3uUrl.substringAfterLast("/")}"
+                return emptyList()
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            parseM3uText(body, defaultCountry)
+        } catch (e: Throwable) {
+            lastIptvError = "${e.javaClass.simpleName}: ${e.message}"
+            emptyList()
+        }
+    }
+
+    private fun parseM3uText(body: String, defaultCountry: String): List<LiveChannel> {
+        val result = mutableListOf<LiveChannel>()
+        var pendingName = ""
+        var pendingCountry = defaultCountry
+        var pendingCategory = "Entertainment"
+        var pendingLogo = ""
+        for (rawLine in body.lineSequence()) {
+            val line = rawLine.trim().removePrefix("\ufeff")
+            if (line.startsWith("#EXTINF")) {
+                pendingName = line.substringAfterLast(",").trim().ifBlank { "Live Channel" }
+                pendingLogo = Regex("tvg-logo="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
+                val rawCountry = Regex("tvg-country="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
+                val rawGroup = Regex("group-title="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
+                pendingCountry = detectCountry(rawCountry, rawGroup, pendingName, defaultCountry)
+                pendingCategory = detectCategory(rawGroup, pendingName)
+            } else if (line.startsWith("http://") || line.startsWith("https://")) {
+                val id = "m3u_${line.hashCode()}"
+                result.add(LiveChannel(id, pendingName.ifBlank { "Channel" }, pendingCountry, pendingCategory, line, pendingLogo))
+                pendingName = ""
+            }
+        }
         return result
     }
 
@@ -528,7 +555,7 @@ class StreamXLiveTvActivity : Activity() {
         }
 
         statusLabel.text = if (allChannels.isEmpty()) {
-            "No IPTV channels configured yet. Admin (TARIQ) can add All-Country M3U playlists or channels in Admin Panel."
+            "Loading Live TV channels... (${lastIptvError.ifBlank { "Connecting to Pakistan & World TV..." }})"
         } else {
             "Showing ${filtered.size} channels  (${selectedCountry} • ${selectedCategory})"
         }

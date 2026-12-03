@@ -203,7 +203,9 @@ object RepositoryManager {
             // Prevent corrupting the plugin file if the operation fails
             val tempFile = File.createTempFile(file.name, ".tmp", context.cacheDir)
 
-            val body = app.get(convertRawGitUrl(pluginUrl)).okhttpResponse.body
+            val resp = app.get(convertRawGitUrl(pluginUrl))
+            if (resp.code !in 200..299) throw java.io.IOException("HTTP ${resp.code}")
+            val body = resp.okhttpResponse.body
 
             body.byteStream().use { body ->
                 tempFile.outputStream().use { fileSteam ->

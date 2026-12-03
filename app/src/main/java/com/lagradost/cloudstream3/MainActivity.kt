@@ -1289,135 +1289,172 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         } catch (_: Throwable) {}
     }
 
+    private val streamXSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun startStreamXVerifiedRepoSync() {
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        if (!streamXSyncActive.compareAndSet(false, true)) return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val tag = "StreamXSync"
             try {
                 val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                 val token = prefs.getString("id_token", null)
-                val isAdmin = prefs.getBoolean("is_admin", false)
                 val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
-
-                android.util.Log.d(tag, "1. Reading Firestore app_settings/public (isAdmin=$isAdmin)")
                 val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10000
                     readTimeout = 10000
                     if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
                 }
-
-                var remoteReposRaw = ""
+                val parsedUrls = mutableListOf<String>()
                 if (conn.responseCode in 200..299) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val fields = org.json.JSONObject(body).optJSONObject("fields")
-                    remoteReposRaw = fields?.optJSONObject("repoUrls")?.optString("stringValue") ?: ""
-                    android.util.Log.d(tag, "Firestore repoUrls read success: ${remoteReposRaw.length} chars")
-                } else {
-                    android.util.Log.e(tag, "Firestore read HTTP ${conn.responseCode}")
+                    val json = org.json.JSONObject(body)
+                    val arr = json.optJSONObject("fields")?.optJSONObject("verified_repo_urls")?.optJSONObject("arrayValue")?.optJSONArray("values")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val u = arr.getJSONObject(i).optString("stringValue").trim()
+                            if (u.startsWith("http")) parsedUrls.add(u)
+                        }
+                    }
                 }
+                val localRaw = prefs.getString("verified_repo_urls_cache", "") ?: ""
+                val localUrls = localRaw.split("\n").map { it.trim() }.filter { it.startsWith("http") }
+                val builtInMasterRepos = listOf(
+                    "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+                    "https://raw.githubusercontent.com/recloudstream/TestPlugins/master/repo.json",
+                    "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/repo.json",
+                    "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json",
+                    "https://raw.githubusercontent.com/Hexated/cloudstream-extensions-hexated/builds/repo.json",
+                    "https://raw.githubusercontent.com/LikDev-256/likdev256-tamil-providers/builds/repo.json",
+                    "https://raw.githubusercontent.com/Rowdy-Avenger/Rowdycado-Extensions/builds/repo.json",
+                    "https://raw.githubusercontent.com/Kraptor123/Cs-kraptor/builds/repo.json",
+                    "https://raw.githubusercontent.com/Stormunblessed/IPTV-Sports-Repo/builds/repo.json",
+                    "https://raw.githubusercontent.com/darkdemon0/DarkDemon-CS3/builds/repo.json",
+                    "https://raw.githubusercontent.com/Cuxen/Cuxen-CS3/builds/repo.json",
+                    "https://raw.githubusercontent.com/Asm0d3usX/Asm0d3usX-CS3/builds/repo.json",
+                    "https://raw.githubusercontent.com/KillerDogeEmpire/killerdoge-cs3/builds/repo.json",
+                    "https://raw.githubusercontent.com/lawlietbr/cs3-extensions/builds/repo.json",
+                    "https://raw.githubusercontent.com/doGior/doGiors-CS3/builds/repo.json",
+                    "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/repo.json",
+                    "https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json"
+                )
+                val allUrls = (builtInMasterRepos + parsedUrls + localUrls).distinct()
+                prefs.edit().putString("verified_repo_urls_cache", allUrls.joinToString("\n")).apply()
 
                 val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
                 val pm = com.lagradost.cloudstream3.plugins.PluginManager
-
-                val localUrls = rm.getRepositories().map { it.url.trim() }.filter { it.isNotBlank() }
-                val parsedUrls = remoteReposRaw.lines()
-                    .map { it.trim() }
-                    .filter { it.startsWith("http://") || it.startsWith("https://") }
-                    .distinct()
-
-                // Admin ke naye local repos ko Firestore mein merge karein (bina kisi purane repo ko delete kiye)
-                val builtInMasterRepos = listOf("https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json","https://raw.githubusercontent.com/recloudstream/TestPlugins/master/repo.json","https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/repo.json","https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json","https://raw.githubusercontent.com/Hexated/cloudstream-extensions-hexated/builds/repo.json","https://raw.githubusercontent.com/LikDev-256/likdev256-tamil-providers/builds/repo.json","https://raw.githubusercontent.com/Rowdy-Avenger/Rowdycado-Extensions/builds/repo.json","https://raw.githubusercontent.com/Kraptor123/Cs-kraptor/builds/repo.json","https://raw.githubusercontent.com/Stormunblessed/IPTV-Sports-Repo/builds/repo.json","https://raw.githubusercontent.com/darkdemon0/DarkDemon-CS3/builds/repo.json","https://raw.githubusercontent.com/Cuxen/Cuxen-CS3/builds/repo.json","https://raw.githubusercontent.com/Asm0d3usX/Asm0d3usX-CS3/builds/repo.json","https://raw.githubusercontent.com/KillerDogeEmpire/killerdoge-cs3/builds/repo.json","https://raw.githubusercontent.com/lawlietbr/cs3-extensions/builds/repo.json","https://raw.githubusercontent.com/doGior/doGiors-CS3/builds/repo.json","https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/repo.json","https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json")
-                    val allUrls = (builtInMasterRepos + parsedUrls + localUrls).distinct().toMutableList()
-                if (isAdmin && !token.isNullOrBlank() && allUrls.size > parsedUrls.size) {
-                    try {
-                        val fields = org.json.JSONObject()
-                            .put("repoUrls", org.json.JSONObject().put("stringValue", allUrls.joinToString("\n")))
-                        val pConn = (java.net.URL("$docUrl?updateMask.fieldPaths=repoUrls").openConnection() as java.net.HttpURLConnection).apply {
-                            requestMethod = "PATCH"
-                            setRequestProperty("Authorization", "Bearer $token")
-                            setRequestProperty("Content-Type", "application/json")
-                            doOutput = true
-                        }
-                        pConn.outputStream.use { it.write(org.json.JSONObject().put("fields", fields).toString().toByteArray()) }
-                        android.util.Log.d(tag, "Admin merged repos pushed to Firestore: HTTP ${pConn.responseCode}")
-                    } catch (e: Throwable) {
-                        android.util.Log.e(tag, "Admin Firestore merge error: ${e.message}")
-                    }
-                }
-
-                android.util.Log.d(tag, "2. Parsed ${allUrls.size} repository URLs")
-                if (allUrls.isEmpty()) return@launch
-
                 val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
+
                 for (rUrl in allUrls) {
-                    if (existingUrls.contains(rUrl)) continue
                     try {
-                        val parsedRepo = rm.parseRepository(rUrl)
-                        if (parsedRepo != null) {
-                            val repoData = com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(
-                                parsedRepo.name.ifBlank { "StreamX Repo" },
-                                rUrl
-                            )
-                            rm.addRepository(repoData)
-                    val nested = (parsedRepo.javaClass.methods.firstOrNull { it.name == "getIncludedRepos" }?.invoke(parsedRepo) as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
-                    for (subUrl in nested) {
-                        if (subUrl.startsWith("http") && existingUrls.add(subUrl)) {
-                            try {
-                                val subParsed = rm.parseRepository(subUrl)
-                                if (subParsed != null) rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(subParsed.name.ifBlank { "StreamX SubRepo" }, subUrl))
-                            } catch (_: Throwable) {}
+                        val parsedRepo = rm.parseRepository(rUrl) ?: continue
+                        if (existingUrls.add(rUrl)) {
+                            rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsedRepo.name.ifBlank { "StreamX Repo" }, rUrl))
                         }
-                    }
-                            existingUrls.add(rUrl)
-                            android.util.Log.d(tag, "3. Added repository: ${repoData.name} -> $rUrl")
-                        } else {
-                            android.util.Log.e(tag, "Repository JSON invalid/unreachable: $rUrl")
+                        val nested = (parsedRepo.javaClass.methods.firstOrNull { it.name == "getIncludedRepos" }?.invoke(parsedRepo) as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                        for (subUrl in nested) {
+                            if (subUrl.startsWith("http") && existingUrls.add(subUrl)) {
+                                try {
+                                    val subParsed = rm.parseRepository(subUrl)
+                                    if (subParsed != null) {
+                                        rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(subParsed.name.ifBlank { "StreamX SubRepo" }, subUrl))
+                                    }
+                                } catch (_: Throwable) {}
+                            }
                         }
-                    } catch (e: Throwable) {
-                        android.util.Log.e(tag, "Error adding repo $rUrl: ${e.message}")
-                    }
+                    } catch (_: Throwable) {}
                 }
 
                 val activeRepos = rm.getRepositories()
                 val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
                     com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toMutableSet()
                 }
-                val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
+                val seenInternal = loadedNames.map { it.lowercase() }.toMutableSet()
+                val pendingList = mutableListOf<Array<String>>()
+                for (repo in activeRepos) {
+                    try {
+                        val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
+                        for (wrapper in wrappers) {
+                            val sp = wrapper.plugin
+                            if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) continue
+                            if (!seenInternal.add(sp.internalName.lowercase())) continue
+                            pendingList.add(arrayOf(sp.url, sp.internalName, repo.url, sp.name))
+                        }
+                    } catch (_: Throwable) {}
+                }
 
-                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
-                    val seenInternal = loadedNames.map { it.lowercase() }.toMutableSet()
-                    kotlinx.coroutines.coroutineScope {
-                        for (repo in activeRepos) {
+                val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
+                val failedCount = java.util.concurrent.atomic.AtomicInteger(0)
+                val lastErrRef = java.util.concurrent.atomic.AtomicReference<String>("")
+                val semaphore = kotlinx.coroutines.sync.Semaphore(5)
+                val loadMutex = kotlinx.coroutines.sync.Mutex()
+
+                if (pendingList.isNotEmpty()) {
+                    runOnUiThread {
+                        android.widget.Toast.makeText(applicationContext, "Installing ${pendingList.size} plugins in background...", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                kotlinx.coroutines.coroutineScope {
+                    for (item in pendingList) {
+                        val pUrl = item[0]
+                        val pInternal = item[1]
+                        val pRepoUrl = item[2]
+                        val pName = item[3]
+                        launch(kotlinx.coroutines.Dispatchers.IO) {
+                            semaphore.acquire()
                             try {
-                                val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
-                                for (wrapper in wrappers) {
-                                    val sp = wrapper.plugin
-                                    if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) continue
-                                    if (!seenInternal.add(sp.internalName.lowercase())) continue
-                                    launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        semaphore.acquire()
-                                        try {
-                                            val ok = pm.downloadPlugin(this@MainActivity, sp.url, null, sp.internalName, repo.url, true)
-                                            if (ok && newlyLoaded.incrementAndGet() % 15 == 0) {
-                                                runOnUiThread { reloadHomeEvent.invoke(true) }
-                                            }
-                                        } catch (_: Throwable) {
-                                        } finally {
-                                            semaphore.release()
-                                        }
+                                val downloaded = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                                    pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
+                                } ?: false
+                                if (downloaded) {
+                                    val activated = loadMutex.withLock {
+                                        pm.loadSinglePlugin(applicationContext, pInternal) ||
+                                            pm.loadSinglePlugin(applicationContext, pName)
                                     }
+                                    val c = newlyLoaded.incrementAndGet()
+                                    if (activated && c % 20 == 0) {
+                                        runOnUiThread { reloadHomeEvent.invoke(true) }
+                                    }
+                                } else {
+                                    failedCount.incrementAndGet()
+                                    lastErrRef.compareAndSet("", "Timeout/HTTP fail on $pInternal")
                                 }
-                            } catch (_: Throwable) {}
+                            } catch (e: Throwable) {
+                                failedCount.incrementAndGet()
+                                lastErrRef.set("${e.javaClass.simpleName}: ${e.message}")
+                            } finally {
+                                semaphore.release()
+                            }
                         }
                     }
-                    if (newlyLoaded.get() > 0) {
+                }
+
+                if (newlyLoaded.get() > 0) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        android.util.Log.d(tag, "7. Reloading Home Screen with ${newlyLoaded.get()} new plugins")
                         reloadHomeEvent.invoke(true)
+                        android.widget.Toast.makeText(
+                            applicationContext,
+                            "Plugins Installed: +${newlyLoaded.get()} (Skipped: ${failedCount.get()})",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } else if (failedCount.get() > 0) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            applicationContext,
+                            "Plugin Error: ${lastErrRef.get()}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             } catch (e: Throwable) {
-                android.util.Log.e(tag, "Fatal sync error: ${e.message}")
+                android.util.Log.e(tag, "Fatal sync error: ${e.message}", e)
+                runOnUiThread {
+                    android.widget.Toast.makeText(applicationContext, "Sync Error: ${e.javaClass.simpleName}: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                streamXSyncActive.set(false)
             }
         }
     }
