@@ -722,7 +722,7 @@ class StreamXGateActivity : Activity() {
         }
     }
 
-    private fun syncAdminRepositories(token: String?) {
+    private fun // Handled in MainActivity.startStreamXVerifiedRepoSync() {
         thread {
             try {
                 val isAdmin = getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).getBoolean("is_admin", false)
@@ -845,7 +845,7 @@ class StreamXGateActivity : Activity() {
     }
 
     private fun openCloudStream() {
-        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { syncAdminRepositories(it.token) }
+        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { // Handled in MainActivity.startStreamXVerifiedRepoSync() }
         installCrashGuard()
         try {
             startActivity(Intent(this, AccountSelectActivity2::class.java))

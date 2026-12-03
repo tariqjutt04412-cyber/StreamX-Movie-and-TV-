@@ -1182,6 +1182,139 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
     }
 
+
+    private fun startStreamXVerifiedRepoSync() {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val tag = "StreamXSync"
+            try {
+                val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                val token = prefs.getString("id_token", null)
+                val isAdmin = prefs.getBoolean("is_admin", false)
+                val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
+
+                android.util.Log.d(tag, "1. Reading Firestore app_settings/public (isAdmin=$isAdmin)")
+                val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+                }
+
+                var remoteReposRaw = ""
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val fields = org.json.JSONObject(body).optJSONObject("fields")
+                    remoteReposRaw = fields?.optJSONObject("repoUrls")?.optString("stringValue") ?: ""
+                    android.util.Log.d(tag, "Firestore repoUrls read success: ${remoteReposRaw.length} chars")
+                } else {
+                    android.util.Log.e(tag, "Firestore read HTTP ${conn.responseCode}")
+                }
+
+                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                val pm = com.lagradost.cloudstream3.plugins.PluginManager
+
+                val localUrls = rm.getRepositories().map { it.url.trim() }.filter { it.isNotBlank() }
+                val parsedUrls = remoteReposRaw.lines()
+                    .map { it.trim() }
+                    .filter { it.startsWith("http://") || it.startsWith("https://") }
+                    .distinct()
+
+                // Admin ke naye local repos ko Firestore mein merge karein (bina kisi purane repo ko delete kiye)
+                val allUrls = (parsedUrls + localUrls).distinct()
+                if (isAdmin && !token.isNullOrBlank() && allUrls.size > parsedUrls.size) {
+                    try {
+                        val fields = org.json.JSONObject()
+                            .put("repoUrls", org.json.JSONObject().put("stringValue", allUrls.joinToString("\n")))
+                        val pConn = (java.net.URL("$docUrl?updateMask.fieldPaths=repoUrls").openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "PATCH"
+                            setRequestProperty("Authorization", "Bearer $token")
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                        }
+                        pConn.outputStream.use { it.write(org.json.JSONObject().put("fields", fields).toString().toByteArray()) }
+                        android.util.Log.d(tag, "Admin merged repos pushed to Firestore: HTTP ${pConn.responseCode}")
+                    } catch (e: Throwable) {
+                        android.util.Log.e(tag, "Admin Firestore merge error: ${e.message}")
+                    }
+                }
+
+                android.util.Log.d(tag, "2. Parsed ${allUrls.size} repository URLs")
+                if (allUrls.isEmpty()) return@launch
+
+                val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
+                for (rUrl in allUrls) {
+                    if (existingUrls.contains(rUrl)) continue
+                    try {
+                        val parsedRepo = rm.parseRepository(rUrl)
+                        if (parsedRepo != null) {
+                            val repoData = com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(
+                                parsedRepo.name.ifBlank { "StreamX Repo" },
+                                rUrl
+                            )
+                            rm.addRepository(repoData)
+                            existingUrls.add(rUrl)
+                            android.util.Log.d(tag, "3. Added repository: ${repoData.name} -> $rUrl")
+                        } else {
+                            android.util.Log.e(tag, "Repository JSON invalid/unreachable: $rUrl")
+                        }
+                    } catch (e: Throwable) {
+                        android.util.Log.e(tag, "Error adding repo $rUrl: ${e.message}")
+                    }
+                }
+
+                val activeRepos = rm.getRepositories()
+                val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                    com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toMutableSet()
+                }
+                var newlyLoaded = 0
+
+                for (repo in activeRepos) {
+                    try {
+                        val wrappers = rm.getRepoPlugins(repo)
+                        android.util.Log.d(tag, "4. Fetched ${wrappers.size} plugins from ${repo.name}")
+                        for (wrapper in wrappers) {
+                            val sp = wrapper.plugin
+                            if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) {
+                                continue
+                            }
+                            try {
+                                android.util.Log.d(tag, "5. Downloading & loading plugin: ${sp.internalName} (${sp.url})")
+                                val ok = pm.downloadPlugin(
+                                    this@MainActivity,
+                                    sp.url,
+                                    null,
+                                    sp.internalName,
+                                    repo.url,
+                                    true
+                                )
+                                if (ok) {
+                                    newlyLoaded++
+                                    loadedNames.add(sp.internalName)
+                                    android.util.Log.d(tag, "6. Loaded plugin OK: ${sp.internalName}")
+                                } else {
+                                    android.util.Log.e(tag, "Plugin download returned false: ${sp.internalName}")
+                                }
+                            } catch (e: Throwable) {
+                                android.util.Log.e(tag, "Plugin failed (${sp.internalName}): ${e.message}")
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        android.util.Log.e(tag, "Repo plugins fetch failed (${repo.url}): ${e.message}")
+                    }
+                }
+
+                if (newlyLoaded > 0) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        android.util.Log.d(tag, "7. Reloading Home Screen with $newlyLoaded new plugins")
+                        reloadHomeEvent.invoke(true)
+                    }
+                }
+            } catch (e: Throwable) {
+                android.util.Log.e(tag, "Fatal sync error: ${e.message}")
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         app.initClient(this, ignoreSSL = false)
         @OptIn(UnsafeSSL::class)
@@ -2037,13 +2170,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 //                && PREBUILT_REPOSITORIES.isNotEmpty()
             ) {
                 navController.navigate(
-                    R.id.navigation_setup_extensions,
-                    SetupFragmentExtensions.newInstance(false)
+                    R.id.navigation_setup_language
                 )
             }
         } catch (e: Exception) {
             logError(e)
         }
+        startStreamXVerifiedRepoSync()
 
 //        Used to check current focus for TV
 //        main {
@@ -2090,57 +2223,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             window.decorView.post {
                 try {
                     val decor = window.decorView as? android.view.ViewGroup ?: return@post
-                    if (decor.findViewWithTag<android.view.View>("streamx_side_dock") != null) return@post
-                    val d = resources.displayMetrics.density
-                    val isAdmin = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-                        .getBoolean("is_admin", false)
-
-                    val dock = android.widget.LinearLayout(this).apply {
-                        tag = "streamx_side_dock"
-                        orientation = android.widget.LinearLayout.VERTICAL
-                    }
-
-                    fun makeSidePill(label: String, bgCol: Int, onClick: () -> Unit): android.widget.TextView {
-                        return android.widget.TextView(this).apply {
-                            text = label
-                            textSize = 11f
-                            setTextColor(android.graphics.Color.WHITE)
-                            typeface = android.graphics.Typeface.DEFAULT_BOLD
-                            isFocusable = true
-                            setPadding((9 * d).toInt(), (6 * d).toInt(), (9 * d).toInt(), (6 * d).toInt())
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(bgCol)
-                                setStroke((1 * d).toInt(), android.graphics.Color.argb(140, 255, 255, 255))
-                                cornerRadius = 14 * d
-                            }
-                            layoutParams = android.widget.LinearLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply { bottomMargin = (6 * d).toInt() }
-                            setOnClickListener { onClick() }
-                        }
-                    }
-
-                    dock.addView(makeSidePill("📺 Live TV", android.graphics.Color.argb(220, 229, 9, 20)) {
-// removed old overlay
-                    })
-                    dock.addView(makeSidePill("👤 Account", android.graphics.Color.argb(215, 37, 99, 235)) {
-                        startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXUserDashboardActivity::class.java))
-                    })
-                    if (isAdmin) {
-                        dock.addView(makeSidePill("👑 Admin", android.graphics.Color.argb(225, 22, 163, 74)) {
-                            startActivity(android.content.Intent(this@MainActivity, com.lagradost.cloudstream3.streamx.StreamXAdminActivity::class.java))
-                        })
-                    }
-
-                    val lp = android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
-                        leftMargin = (6 * d).toInt()
-                    }
-                    decor.addView(dock, lp)
+                    // Removed old left-side floating dock (moved to StreamX Hub)
                 } catch (_: Throwable) {}
             }
         } catch (_: Throwable) {}

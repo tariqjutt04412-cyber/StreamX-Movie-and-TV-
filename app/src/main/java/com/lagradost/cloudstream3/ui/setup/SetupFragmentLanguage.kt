@@ -69,18 +69,14 @@ class SetupFragmentLanguage : BaseFragment<FragmentSetupLanguageBinding>(
                 }
 
                 nextBtt.setOnClickListener {
-                    // If no plugins go to plugins page
-                    val nextDestination = if (
-                        PluginManager.getPluginsOnline().isEmpty()
-                        && PluginManager.getPluginsLocal().isEmpty()
-                    //&& PREBUILT_REPOSITORIES.isNotEmpty()
-                    ) R.id.action_navigation_global_to_navigation_setup_extensions
-                    else R.id.action_navigation_setup_language_to_navigation_setup_provider_languages
-
-                    findNavController().navigate(
-                        nextDestination,
-                        SetupFragmentExtensions.newInstance(true)
-                    )
+                    val allTypes = enumValues<com.lagradost.cloudstream3.TvType>().map { it.ordinal.toString() }.toSet()
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx).edit().apply {
+                putStringSet(getString(R.string.prefer_media_type_key), allTypes)
+                apply()
+            }
+            com.lagradost.cloudstream3.utils.DataStoreHelper.currentHomePage = null
+            com.lagradost.cloudstream3.AcraApplication.setKey(HAS_DONE_SETUP_KEY, true)
+            findNavController().navigate(R.id.navigation_home)
                 }
 
                 skipBtt.setOnClickListener {
