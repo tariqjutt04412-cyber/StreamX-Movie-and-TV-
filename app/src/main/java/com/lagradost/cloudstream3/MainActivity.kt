@@ -602,10 +602,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     navRailView.menu.findItem(R.id.navigation_settings).isChecked = true
                     navView.menu.findItem(R.id.navigation_settings).isChecked = true
                 val isAdminNow = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE).getBoolean("is_admin", false)
-                val lockedIds = setOf(R.id.navigation_settings_providers, R.id.navigation_settings_extensions, R.id.navigation_settings_plugins, R.id.navigation_settings_test_providers)
-                if (!isAdminNow && navController.currentDestination?.id in lockedIds) {
-                    android.widget.Toast.makeText(this, "Admin Only: Plugins & Extensions are locked", android.widget.Toast.LENGTH_SHORT).show()
-                    navController.popBackStack()
+                val lockedIds = setOf(R.id.navigation_settings_providers, R.id.navigation_settings_extensions, R.id.navigation_settings_plugins)
+                if (!isAdminNow && (destination.id) in lockedIds) {
+                    android.widget.Toast.makeText(this@MainActivity, "Admin Only: Plugins & Extensions are locked", android.widget.Toast.LENGTH_SHORT).show()
+                    this@MainActivity.onBackPressedDispatcher.onBackPressed()
                 }
                 }
             }

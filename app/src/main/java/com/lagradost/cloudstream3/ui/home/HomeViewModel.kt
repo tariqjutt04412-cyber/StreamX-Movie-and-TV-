@@ -465,7 +465,7 @@ class HomeViewModel : ViewModel() {
                             val activeModeNow = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                             ?.getString("home_mode", "AUTO") ?: "AUTO"
                         val kidsRegex = Regex("(cartoon|kids|anime|animation|doraemon|motu|patlu|ben 10|pokemon|tom and jerry|peppa|islamic|islam|prophet|quran|moral|bedtime|children|junior|nick|pogo|toon)", RegexOption.IGNORE_CASE)
-                        val adultOrMovieExclude = Regex("(18\+|adult|xxx|nsfw|erotic|bollywood|hollywood|horror|thriller|crime|slasher|murder|romance|full movie|hindi dubbed movie)", RegexOption.IGNORE_CASE)
+                        val adultOrMovieExclude = Regex("(18\\+|adult|xxx|nsfw|erotic|bollywood|hollywood|horror|thriller|crime|slasher|murder|romance|full movie|hindi dubbed movie)", RegexOption.IGNORE_CASE)
                         val modeFilteredList = if (activeModeNow == "KIDS") {
                             val kidItems = list.list.filter { itm ->
                                 itm.type != com.lagradost.cloudstream3.TvType.Movie &&
