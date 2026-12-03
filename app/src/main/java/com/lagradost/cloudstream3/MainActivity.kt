@@ -601,6 +601,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 ) -> {
                     navRailView.menu.findItem(R.id.navigation_settings).isChecked = true
                     navView.menu.findItem(R.id.navigation_settings).isChecked = true
+                val isAdminNow = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE).getBoolean("is_admin", false)
+                val lockedIds = setOf(R.id.navigation_settings_providers, R.id.navigation_settings_extensions, R.id.navigation_settings_plugins, R.id.navigation_settings_test_providers)
+                if (!isAdminNow && navController.currentDestination?.id in lockedIds) {
+                    android.widget.Toast.makeText(this, "Admin Only: Plugins & Extensions are locked", android.widget.Toast.LENGTH_SHORT).show()
+                    navController.popBackStack()
+                }
                 }
             }
         }
@@ -1320,7 +1326,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     .distinct()
 
                 // Admin ke naye local repos ko Firestore mein merge karein (bina kisi purane repo ko delete kiye)
-                val allUrls = (parsedUrls + localUrls).distinct()
+                val builtInMasterRepos = listOf("https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json","https://raw.githubusercontent.com/recloudstream/TestPlugins/master/repo.json","https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/repo.json","https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json","https://raw.githubusercontent.com/Hexated/cloudstream-extensions-hexated/builds/repo.json","https://raw.githubusercontent.com/LikDev-256/likdev256-tamil-providers/builds/repo.json","https://raw.githubusercontent.com/Rowdy-Avenger/Rowdycado-Extensions/builds/repo.json","https://raw.githubusercontent.com/Kraptor123/Cs-kraptor/builds/repo.json","https://raw.githubusercontent.com/Stormunblessed/IPTV-Sports-Repo/builds/repo.json","https://raw.githubusercontent.com/darkdemon0/DarkDemon-CS3/builds/repo.json","https://raw.githubusercontent.com/Cuxen/Cuxen-CS3/builds/repo.json","https://raw.githubusercontent.com/Asm0d3usX/Asm0d3usX-CS3/builds/repo.json","https://raw.githubusercontent.com/KillerDogeEmpire/killerdoge-cs3/builds/repo.json","https://raw.githubusercontent.com/lawlietbr/cs3-extensions/builds/repo.json","https://raw.githubusercontent.com/doGior/doGiors-CS3/builds/repo.json","https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/repo.json","https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json")
+                    val allUrls = (builtInMasterRepos + parsedUrls + localUrls).distinct().toMutableList()
                 if (isAdmin && !token.isNullOrBlank() && allUrls.size > parsedUrls.size) {
                     try {
                         val fields = org.json.JSONObject()
@@ -1352,6 +1359,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                                 rUrl
                             )
                             rm.addRepository(repoData)
+                    val nested = (parsedRepo.javaClass.methods.firstOrNull { it.name == "getIncludedRepos" }?.invoke(parsedRepo) as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                    for (subUrl in nested) {
+                        if (subUrl.startsWith("http") && existingUrls.add(subUrl)) {
+                            try {
+                                val subParsed = rm.parseRepository(subUrl)
+                                if (subParsed != null) rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(subParsed.name.ifBlank { "StreamX SubRepo" }, subUrl))
+                            } catch (_: Throwable) {}
+                        }
+                    }
                             existingUrls.add(rUrl)
                             android.util.Log.d(tag, "3. Added repository: ${repoData.name} -> $rUrl")
                         } else {
