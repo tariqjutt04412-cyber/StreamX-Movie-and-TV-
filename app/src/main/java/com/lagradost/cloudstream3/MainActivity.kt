@@ -1283,8 +1283,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         } catch (_: Throwable) {}
     }
 
-    private fun startStreamXVerifiedRepoSync()
-        showStreamXFirstLoginUrduGuide() {
+    private fun startStreamXVerifiedRepoSync() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val tag = "StreamXSync"
             try {
@@ -2278,6 +2277,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             logError(e)
         }
         startStreamXVerifiedRepoSync()
+        showStreamXFirstLoginUrduGuide()
 
 //        Used to check current focus for TV
 //        main {

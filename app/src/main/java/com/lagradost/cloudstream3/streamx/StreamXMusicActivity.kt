@@ -67,7 +67,7 @@ class StreamXMusicActivity : Activity() {
             setHintTextColor(Color.parseColor("#90A4AE"))
             setTextColor(Color.WHITE)
             textSize = 14f
-            singleLine = true
+            isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(14), dp(10), dp(14), dp(10))
