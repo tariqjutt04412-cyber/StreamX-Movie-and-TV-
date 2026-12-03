@@ -75,7 +75,7 @@ class SetupFragmentLanguage : BaseFragment<FragmentSetupLanguageBinding>(
                 apply()
             }
             com.lagradost.cloudstream3.utils.DataStoreHelper.currentHomePage = null
-            com.lagradost.cloudstream3.AcraApplication.setKey(HAS_DONE_SETUP_KEY, true)
+            com.lagradost.cloudstream3.CloudStreamApp.setKey(HAS_DONE_SETUP_KEY, true)
             findNavController().navigate(R.id.navigation_home)
                 }
 
