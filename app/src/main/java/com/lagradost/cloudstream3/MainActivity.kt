@@ -1185,7 +1185,106 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
 
-    private fun startStreamXVerifiedRepoSync() {
+    
+    private fun showStreamXFirstLoginUrduGuide() {
+        try {
+            val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            val userKey = prefs.getString("logged_in_uid", null)
+                ?: prefs.getString("user_email", null)
+                ?: "default_user"
+            val shownKey = "urdu_welcome_guide_shown_$userKey"
+            if (prefs.getBoolean(shownKey, false)) return
+
+            window?.decorView?.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                if (prefs.getBoolean(shownKey, false)) return@postDelayed
+
+                val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
+                val card = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(dp(20), dp(20), dp(20), dp(18))
+                    layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(android.graphics.Color.parseColor("#121622"))
+                        cornerRadius = dp(18).toFloat()
+                        setStroke(dp(2), android.graphics.Color.parseColor("#FFD54F"))
+                    }
+                }
+
+                val titleTv = android.widget.TextView(this).apply {
+                    text = "ایپ استعمال کرنے کا آسان طریقہ"
+                    textSize = 19f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(android.graphics.Color.parseColor("#FFD54F"))
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, 0, 0, dp(12))
+                }
+                card.addView(titleTv)
+
+                val bodyTv = android.widget.TextView(this).apply {
+                    text = "• ہوم اسکرین پر موویز اور ڈرامے: ہوم اسکرین پر تمام موویز اور ڈرامے خودکار لوڈ ہوتے ہیں۔ تیز رفتار لوڈنگ کے لیے پہلے پندرہ ذرائع سامنے آئیں گے، اور نیچے موجود اگلا صفحہ بٹن دبانے سے مزید موویز کھلتی جائیں گی۔\n\n" +
+                           "• سرچ بار اور ہندی زبان: اوپر سرچ بار میں آپ کسی بھی مووی یا ڈرامے کا نام لکھ کر ڈھونڈ سکتے ہیں، اور وہیں ہندی لکھ کر ہندی زبان والی موویز بھی نکال سکتے ہیں۔\n\n" +
+                           "• بچوں کے کارٹون، لائیو ٹی وی اور دیگر حصے: نیچے دائیں جانب والے بٹن سے آپ بچوں کے کارٹون، لائیو ٹی وی، نعت، قوالی، گانے اور اٹھارہ پلس والا حصہ الگ الگ چلا سکتے ہیں۔\n\n" +
+                           "• ماہانہ فیس اور اکاؤنٹ: ایپ کو مسلسل چالو رکھنے کے لیے ہر مہینے وقت پر فیس بھیجیں اور مینو میں جا کر اپنا اکاؤنٹ اسٹیٹس چیک کرتے رہیں۔"
+                    textSize = 14.5f
+                    setLineSpacing(dp(4).toFloat(), 1.15f)
+                    setTextColor(android.graphics.Color.WHITE)
+                    gravity = android.view.Gravity.START
+                    textDirection = android.view.View.TEXT_DIRECTION_RTL
+                }
+                val scroll = android.widget.ScrollView(this).apply { addView(bodyTv) }
+                card.addView(scroll, android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                ))
+
+                val nextBtn = android.widget.Button(this).apply {
+                    text = "اگلا مرحلہ (5 سیکنڈ)"
+                    textSize = 15f
+                    isAllCaps = false
+                    isEnabled = false
+                    alpha = 0.55f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(android.graphics.Color.parseColor("#E50914"))
+                        cornerRadius = dp(12).toFloat()
+                    }
+                }
+                val btnLp = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(14) }
+                card.addView(nextBtn, btnLp)
+
+                val dialog = android.app.AlertDialog.Builder(this)
+                    .setView(card)
+                    .setCancelable(false)
+                    .create()
+                dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                dialog.show()
+
+                object : android.os.CountDownTimer(5000L, 1000L) {
+                    override fun onTick(ms: Long) {
+                        val sec = ((ms + 999L) / 1000L).toInt().coerceAtLeast(1)
+                        nextBtn.text = "اگلا مرحلہ ($sec سیکنڈ)"
+                    }
+                    override fun onFinish() {
+                        nextBtn.isEnabled = true
+                        nextBtn.alpha = 1.0f
+                        nextBtn.text = "اگلا مرحلہ (جاری رکھیں)"
+                    }
+                }.start()
+
+                nextBtn.setOnClickListener {
+                    prefs.edit().putBoolean(shownKey, true).apply()
+                    dialog.dismiss()
+                }
+            }, 1200L)
+        } catch (_: Throwable) {}
+    }
+
+    private fun startStreamXVerifiedRepoSync()
+        showStreamXFirstLoginUrduGuide() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val tag = "StreamXSync"
             try {

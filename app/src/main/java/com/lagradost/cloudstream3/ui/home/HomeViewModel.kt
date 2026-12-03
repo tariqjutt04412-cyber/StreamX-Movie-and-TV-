@@ -365,24 +365,55 @@ class HomeViewModel : ViewModel() {
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
 
+        val prefs = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        val isNextBatch = prefs?.getBoolean("load_next_batch_flag", false) == true
+        if (isNextBatch) prefs?.edit()?.putBoolean("load_next_batch_flag", false)?.apply()
+
+        val sortedModeApis = eligibleModeMainPageApis.sortedByDescending { candidate ->
+            val n = candidate.name.lowercase()
+            if (listOf("hindi", "urdu", "bollywood", "desi", "pak", "hdhub", "vega", "moviesmod", "filmy", "katmovie").any { n.contains(it) }) 1 else 0
+        }
+        val batchSize = 15
+        val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
+            (prefs?.getInt("loaded_provider_count", batchSize) ?: batchSize).coerceAtMost(sortedModeApis.size)
+        } else 0
+        val targetCount = if (canRunStreamxAggregation) {
+            (prevLoaded + batchSize).coerceAtMost(sortedModeApis.size)
+        } else 0
+        val batchApis = if (canRunStreamxAggregation) {
+            sortedModeApis.subList(prevLoaded, targetCount)
+        } else emptyList()
+
+        if (canRunStreamxAggregation) {
+            prefs?.edit()
+                ?.putInt("loaded_provider_count", targetCount)
+                ?.putInt("total_eligible_providers", sortedModeApis.size)
+                ?.putBoolean("has_more_providers", targetCount < sortedModeApis.size)
+                ?.apply()
+        }
+
         val reposToLoad = if (canRunStreamxAggregation) {
-            eligibleModeMainPageApis.map { APIRepository(it) }
+            batchApis.map { APIRepository(it) }
         } else if (isExplicitProvider) {
             listOfNotNull(repo)
         } else if (filteredByMode.isNotEmpty()) {
-            filteredByMode.map { APIRepository(it) }
+            filteredByMode.take(batchSize).map { APIRepository(it) }
         } else {
             val fallback = context?.filterProviderByPreferredMedia().orEmpty()
-            if (fallback.isNotEmpty()) fallback.map { APIRepository(it) } else listOfNotNull(repo)
+            if (fallback.isNotEmpty()) fallback.take(batchSize).map { APIRepository(it) } else listOfNotNull(repo)
         }
         if (canRunStreamxAggregation) {
-            android.util.Log.d("StreamXHome", "Starting $streamxMode aggregation across ${reposToLoad.size} eligible providers")
+            val batchNum = (prevLoaded / batchSize) + 1
+            android.util.Log.d(
+                "StreamXHome",
+                "Batch #$batchNum mode=$streamxMode loading=${reposToLoad.size} ($prevLoaded..$targetCount of ${sortedModeApis.size})"
+            )
         }
 
         val aggregatedHomePages = java.util.Collections.synchronizedList(mutableListOf<com.lagradost.cloudstream3.HomePageResponse>())
         var lastFailure: Resource.Failure? = null
 
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
         try {
             val futures = reposToLoad.map { providerRepo ->
                 pool.submit {
@@ -420,7 +451,9 @@ class HomeViewModel : ViewModel() {
         when (data) {
             is Resource.Success -> {
                 try {
-                    expandable.clear()
+                    val keepPreviousBatch = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                        ?.getInt("loaded_provider_count", 15)?.let { it > 15 } == true
+                    if (!keepPreviousBatch) expandable.clear()
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
                     val seenTitles = HashSet<String>()
@@ -428,8 +461,19 @@ class HomeViewModel : ViewModel() {
 
                     data.value.forEach { home ->
                         home?.items?.forEach { list ->
-                            val filteredList =
-                                context?.filterHomePageListByFilmQuality(list) ?: list
+                            val activeModeNow = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                            ?.getString("home_mode", "AUTO") ?: "AUTO"
+                        val kidsRegex = Regex("(cartoon|kids|anime|animation|disney|pixar|doraemon|motu|patlu|ben 10|islamic|islam|prophet|quran|moral|bedtime|stories|children|junior|nick|pogo)", RegexOption.IGNORE_CASE)
+                        val modeFilteredList = if (activeModeNow == "KIDS") {
+                            val secMatch = kidsRegex.containsMatchIn(list.name)
+                            val kidItems = list.list.filter { itm ->
+                                secMatch || kidsRegex.containsMatchIn(itm.name) ||
+                                    itm.type == com.lagradost.cloudstream3.TvType.Cartoon ||
+                                    itm.type == com.lagradost.cloudstream3.TvType.Anime
+                            }
+                            list.copy(list = kidItems)
+                        } else list
+                        val filteredList = context?.filterHomePageListByFilmQuality(modeFilteredList) ?: modeFilteredList
                             val dedupedItems = filteredList.list.filter { item ->
                                 val normTitle = item.name.trim().lowercase()
                                 val isNewUrl = seenUrls.add(item.url)

@@ -361,7 +361,10 @@ class StreamXLiveTvActivity : Activity() {
                 if (plDocs != null) {
                     for (i in 0 until plDocs.length()) {
                         val fields = plDocs.getJSONObject(i).optJSONObject("fields") ?: continue
-                        val m3uUrl = fields.optJSONObject("url")?.optString("stringValue") ?: ""
+                        val m3uUrl = (fields.optJSONObject("url")?.optString("stringValue")
+                    ?: fields.optJSONObject("m3uUrl")?.optString("stringValue")
+                    ?: fields.optJSONObject("link")?.optString("stringValue")
+                    ?: "").trim()
                         val defCountry = fields.optJSONObject("country")?.optString("stringValue")?.ifBlank { "All" } ?: "All"
                         if (m3uUrl.isNotBlank()) playlistUrls.add(m3uUrl to defCountry)
                     }
@@ -405,13 +408,28 @@ class StreamXLiveTvActivity : Activity() {
     private fun parseM3uPlaylist(m3uUrl: String, defaultCountry: String): List<LiveChannel> {
         val result = mutableListOf<LiveChannel>()
         try {
-            val conn = (URL(m3uUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 12000
-                readTimeout = 15000
-                setRequestProperty("User-Agent", "StreamX-IPTV/1.0")
+            var currentUrl = m3uUrl.trim()
+            var conn: HttpURLConnection? = null
+            for (hop in 0..4) {
+                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = true
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) StreamX-IPTV/1.0")
+                    setRequestProperty("Accept", "*/*")
+                }
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location") ?: break
+                    currentUrl = URL(URL(currentUrl), loc).toString()
+                    c.disconnect()
+                    continue
+                }
+                conn = c
+                break
             }
-            if (conn.responseCode !in 200..299) return emptyList()
+            if (conn == null || conn.responseCode !in 200..299) return emptyList()
             val lines = conn.inputStream.bufferedReader().readLines()
             var pendingName = ""
             var pendingCountry = defaultCountry
@@ -440,7 +458,7 @@ class StreamXLiveTvActivity : Activity() {
     private fun detectCountry(tvgCountry: String, group: String, name: String, fallback: String): String {
         val hay = "$tvgCountry $group $name".lowercase()
         return when {
-            hay.contains("pk") || hay.contains("pakistan") || hay.contains("geo ") || hay.contains("ary ") || hay.contains("ptv") || hay.contains("hum ") || hay.contains("samaa") || hay.contains("dunyanews") -> "Pakistan"
+            hay.contains("pk") || hay.contains("pakistan") || hay.contains("geo") || hay.contains("ary") || hay.contains("ptv") || hay.contains("hum ") || hay.contains("samaa") || hay.contains("bol ") || hay.contains("dunya") || hay.contains("express") || hay.contains("ary ") || hay.contains("ptv") || hay.contains("hum ") || hay.contains("samaa") || hay.contains("dunyanews") -> "Pakistan"
             hay.contains("in") && tvgCountry.equals("IN", true) || hay.contains("india") || hay.contains("hindi") || hay.contains("star plus") || hay.contains("zee ") || hay.contains("sony ") || hay.contains("aaj tak") -> "India"
             hay.contains("uk") || hay.contains("united kingdom") || hay.contains("bbc") || hay.contains("sky ") -> "UK"
             hay.contains("us") && tvgCountry.equals("US", true) || hay.contains("usa") || hay.contains("united states") || hay.contains("cnn") || hay.contains("fox") -> "USA"

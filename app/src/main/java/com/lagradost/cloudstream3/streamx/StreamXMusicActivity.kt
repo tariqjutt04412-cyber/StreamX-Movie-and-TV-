@@ -6,30 +6,32 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.view.inputmethod.EditorInfo
+import android.widget.*
+import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainActivity
+import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
+import kotlinx.coroutines.*
 
 class StreamXMusicActivity : Activity() {
-    private val bg = Color.rgb(11, 17, 32)
-    private val cardBg = Color.rgb(22, 33, 58)
-    private val inputBg = Color.rgb(15, 23, 42)
-    private val borderCol = Color.rgb(59, 82, 128)
-    private val goldCol = Color.rgb(250, 204, 21)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var searchJob: Job? = null
+    private lateinit var searchBox: EditText
+    private lateinit var statusTv: TextView
+    private lateinit var resultsBox: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
-            setPadding(dp(16), dp(18), dp(16), dp(16))
+            setBackgroundColor(Color.parseColor("#0B0E17"))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
         }
 
         val top = LinearLayout(this).apply {
@@ -37,79 +39,206 @@ class StreamXMusicActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "🎵 STREAMX MUSIC, QAWWALI & NAAT"
-            textSize = 17f
-            setTextColor(goldCol)
-            typeface = Typeface.DEFAULT_BOLD
+            text = "🕌 Naat, Qawwali & Songs Hub"
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#FFD54F"))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        val closeBtn = pillBtn("✕ Back", cardBg) { finish() }
-        closeBtn.layoutParams = LinearLayout.LayoutParams(-2, -2)
+        val closeBtn = Button(this).apply {
+            text = "✕ Close"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundBox(Color.parseColor("#B71C1C"), Color.WHITE, 12)
+            setOnClickListener { finish() }
+        }
         top.addView(title)
         top.addView(closeBtn)
-        root.addView(top, matchWrap())
+        root.addView(top)
 
-        val sub = TextView(this).apply {
-            text = "کسی بھی کیٹیگری یا گانے پر کلک کریں—تمام فعال لنکس سے گانے، قوالیاں اور نعتیں چلائیں یا فون میں ڈاؤن لوڈ کریں۔"
-            textSize = 13f
-            setTextColor(Color.rgb(203, 213, 225))
-            setPadding(0, 0, 0, dp(10))
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
         }
-        root.addView(sub)
-
-        val searchBox = EditText(this).apply {
-            hint = "🔍 گانا، قوالی، نعت یا سنگر کا نام لکھیں..."
-            setHintTextColor(Color.rgb(148, 163, 184))
+        searchBox = EditText(this).apply {
+            hint = "Search Naat, Qawwali, or Song name..."
+            setHintTextColor(Color.parseColor("#90A4AE"))
             setTextColor(Color.WHITE)
             textSize = 14f
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundBox(inputBg, borderCol, 14)
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundBox(Color.parseColor("#161C2C"), Color.parseColor("#37474F"), 12)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    val q = text.toString().trim()
+                    if (q.isNotEmpty()) runCategorySearch(q, "Custom Search")
+                    true
+                } else false
+            }
         }
-        root.addView(searchBox, matchWrap())
-        root.addView(pillBtn("▶ Search & Download Audio/Video", Color.rgb(225, 29, 72)) {
-            val q = searchBox.text.toString().trim().ifBlank { "Hindi Songs" }
-            openSearch(q)
-        }, matchWrap())
+        val goBtn = Button(this).apply {
+            text = "Search"
+            textSize = 13f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundBox(Color.parseColor("#E50914"), Color.parseColor("#FFD54F"), 12)
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
+            setOnClickListener {
+                val q = searchBox.text.toString().trim()
+                if (q.isNotEmpty()) runCategorySearch(q, "Custom Search")
+            }
+        }
+        searchRow.addView(searchBox)
+        searchRow.addView(goBtn)
+        root.addView(searchRow)
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        val presets = listOf(
-            Triple("🎶 Bollywood & Hindi Hit Songs", "Latest Hindi Songs Video", Color.rgb(37, 99, 235)),
-            Triple("🕌 Heart Touching Naat Sharif", "Best Urdu Naat Sharif", Color.rgb(16, 185, 129)),
-            Triple("🎤 Nusrat & Rahat Qawwali", "Best Sufi Qawwali", Color.rgb(124, 58, 237)),
-            Triple("💃 Punjabi & Desi Bhangra Hits", "Latest Punjabi Songs", Color.rgb(217, 119, 6)),
-            Triple("🌙 Sad Ghazals & Classic Urdu", "Best Urdu Ghazals", Color.rgb(14, 116, 144)),
-            Triple("🎧 Coke Studio & Pakistani Music", "Coke Studio Pakistan Songs", Color.rgb(190, 24, 93))
+        val chipRow = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val categories = listOf(
+            Triple("🕌 Naat Sharif", "Naat Sharif Urdu", Color.parseColor("#00695C")),
+            Triple("🎶 Qawwali", "Qawwali Nusrat Rahat", Color.parseColor("#4527A0")),
+            Triple("🎵 Songs", "Hindi Bollywood Songs", Color.parseColor("#AD1457")),
+            Triple("🌙 Islamic Bayan", "Islamic Bayan Urdu", Color.parseColor("#1565C0")),
+            Triple("🎧 Urdu Ghazal", "Urdu Ghazal", Color.parseColor("#2E7D32"))
         )
-
-        for ((label, query, col) in presets) {
-            grid.addView(pillBtn(label, col) { openSearch(query) }, matchWrap())
+        for ((label, query, col) in categories) {
+            val b = Button(this).apply {
+                text = label
+                textSize = 13f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = roundBox(col, Color.argb(140, 255, 255, 255), 14)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) }
+                setOnClickListener {
+                    searchBox.setText(query)
+                    runCategorySearch(query, label)
+                }
+            }
+            chips.addView(b)
         }
+        chipRow.addView(chips)
+        root.addView(chipRow)
 
-        scroll.addView(grid)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        statusTv = TextView(this).apply {
+            text = "Tap Naat, Qawwali, or Songs above—results will appear right here."
+            textSize = 13f
+            setTextColor(Color.parseColor("#B0BEC5"))
+            setPadding(dp(4), dp(10), dp(4), dp(8))
+        }
+        root.addView(statusTv)
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        resultsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(resultsBox)
+        root.addView(scroll)
+
         setContentView(root)
     }
 
-    private fun openSearch(query: String) {
-        val i = Intent(this, MainActivity::class.java).apply {
-            action = Intent.ACTION_SEARCH
-            putExtra("query", query)
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    private fun runCategorySearch(query: String, label: String) {
+        searchJob?.cancel()
+        resultsBox.removeAllViews()
+        statusTv.text = "Searching $label ($query) across active plugins..."
+
+        searchJob = scope.launch {
+            val matches = withContext(Dispatchers.IO) {
+                val apis = synchronized(APIHolder.apis) { APIHolder.apis.toList() }
+                    .filter { !it.supportedTypes.contains(TvType.NSFW) }
+                    .take(25)
+
+                val keywords = query.lowercase().split(" ").filter { it.length >= 3 }
+                val collected = mutableListOf<SearchResponse>()
+
+                for (api in apis) {
+                    if (!isActive || collected.size >= 40) break
+                    try {
+                        val res = withTimeoutOrNull(4500L) { api.search(query) }.orEmpty()
+                        val filtered = res.filter { item ->
+                            val hay = "${item.name} ${item.apiName}".lowercase()
+                            keywords.any { k -> hay.contains(k) }
+                        }
+                        collected.addAll(filtered)
+                    } catch (_: Throwable) {}
+                }
+                collected.distinctBy { "${it.apiName}_${it.url}" }
+            }
+
+            resultsBox.removeAllViews()
+            if (matches.isEmpty()) {
+                statusTv.text = "No $label results found right now. Try another keyword in the search bar above."
+                val emptyCard = TextView(this@StreamXMusicActivity).apply {
+                    text = "No matching $label found in currently installed plugins.\nPlease try another search word above."
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#CFD8DC"))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(16), dp(24), dp(16), dp(24))
+                    background = roundBox(Color.parseColor("#161C2C"), Color.parseColor("#37474F"), 14)
+                }
+                resultsBox.addView(emptyCard)
+                return@launch
+            }
+
+            statusTv.text = "Found ${matches.size} results for $label (tap any item to play):"
+            for (item in matches) {
+                val row = LinearLayout(this@StreamXMusicActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = roundBox(Color.parseColor("#161C2C"), Color.parseColor("#263238"), 12)
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                    setOnClickListener {
+                        try {
+                            loadSearchResult(item)
+                        } catch (_: Throwable) {
+                            val i = Intent(this@StreamXMusicActivity, MainActivity::class.java).apply {
+                                action = Intent.ACTION_SEARCH
+                                putExtra("query", item.name)
+                                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            }
+                            startActivity(i)
+                        }
+                    }
+                }
+                val t1 = TextView(this@StreamXMusicActivity).apply {
+                    text = "▶  ${item.name}"
+                    textSize = 14.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                }
+                val t2 = TextView(this@StreamXMusicActivity).apply {
+                    text = "Source: ${item.apiName}"
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#FFD54F"))
+                    setPadding(0, dp(3), 0, 0)
+                }
+                row.addView(t1)
+                row.addView(t2)
+                resultsBox.addView(row)
+            }
         }
-        startActivity(i)
-        finish()
     }
 
-    private fun roundBox(fill: Int, stroke: Int, rad: Int) = GradientDrawable().apply {
-        setColor(fill); setStroke(dp(1), stroke); cornerRadius = dp(rad).toFloat()
+    private fun roundBox(fill: Int, stroke: Int, rad: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(fill)
+            setStroke(dp(1), stroke)
+            cornerRadius = dp(rad).toFloat()
+        }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
     }
-    private fun pillBtn(t: String, col: Int, onClick: () -> Unit) = Button(this).apply {
-        text = t; textSize = 14f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-        background = roundBox(col, Color.argb(120, 255, 255, 255), 14)
-        setPadding(dp(14), dp(13), dp(14), dp(13)); setOnClickListener { onClick() }
-    }
-    private fun matchWrap() = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
