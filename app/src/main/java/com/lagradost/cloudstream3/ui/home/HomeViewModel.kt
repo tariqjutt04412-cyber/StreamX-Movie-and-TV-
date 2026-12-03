@@ -119,6 +119,7 @@ private fun loadStreamXDiskCache(ctx: android.content.Context?, mode: String): M
                         override var posterHeaders: Map<String, String>? = null
                         override var quality: com.lagradost.cloudstream3.SearchQuality? = null
                         override var id: Int? = null
+                        override var score: com.lagradost.cloudstream3.Score? = null
                     }
                 )
             }
@@ -133,7 +134,6 @@ private fun loadStreamXDiskCache(ctx: android.content.Context?, mode: String): M
     } catch (_: Throwable) {}
     return out
 }
-
 
 class HomeViewModel : ViewModel() {
     companion object {
