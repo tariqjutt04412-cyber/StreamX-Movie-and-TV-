@@ -451,8 +451,9 @@ class HomeViewModel : ViewModel() {
         when (data) {
             is Resource.Success -> {
                 try {
-                    val keepPreviousBatch = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-                        ?.getInt("loaded_provider_count", 15)?.let { it > 15 } == true
+                    val spKeep = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                    val keepPreviousBatch = (spKeep?.getInt("loaded_provider_count", 15) ?: 15) > 15 && (spKeep?.getString("last_loaded_mode", "") == streamxMode)
+                    spKeep?.edit()?.putString("last_loaded_mode", streamxMode)?.apply()
                     if (!keepPreviousBatch) expandable.clear()
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
@@ -463,13 +464,13 @@ class HomeViewModel : ViewModel() {
                         home?.items?.forEach { list ->
                             val activeModeNow = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                             ?.getString("home_mode", "AUTO") ?: "AUTO"
-                        val kidsRegex = Regex("(cartoon|kids|anime|animation|disney|pixar|doraemon|motu|patlu|ben 10|islamic|islam|prophet|quran|moral|bedtime|stories|children|junior|nick|pogo)", RegexOption.IGNORE_CASE)
+                        val kidsRegex = Regex("(cartoon|kids|anime|animation|doraemon|motu|patlu|ben 10|pokemon|tom and jerry|peppa|islamic|islam|prophet|quran|moral|bedtime|children|junior|nick|pogo|toon)", RegexOption.IGNORE_CASE)
+                        val adultOrMovieExclude = Regex("(18\+|adult|xxx|nsfw|erotic|bollywood|hollywood|horror|thriller|crime|slasher|murder|romance|full movie|hindi dubbed movie)", RegexOption.IGNORE_CASE)
                         val modeFilteredList = if (activeModeNow == "KIDS") {
-                            val secMatch = kidsRegex.containsMatchIn(list.name)
                             val kidItems = list.list.filter { itm ->
-                                secMatch || kidsRegex.containsMatchIn(itm.name) ||
-                                    itm.type == com.lagradost.cloudstream3.TvType.Cartoon ||
-                                    itm.type == com.lagradost.cloudstream3.TvType.Anime
+                                itm.type != com.lagradost.cloudstream3.TvType.Movie &&
+                                (itm.type == com.lagradost.cloudstream3.TvType.Cartoon || itm.type == com.lagradost.cloudstream3.TvType.Anime || kidsRegex.containsMatchIn(itm.name)) &&
+                                !adultOrMovieExclude.containsMatchIn(itm.name)
                             }
                             list.copy(list = kidItems)
                         } else list

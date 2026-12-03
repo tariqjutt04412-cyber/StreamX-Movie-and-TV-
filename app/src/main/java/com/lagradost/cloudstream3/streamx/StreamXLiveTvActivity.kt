@@ -371,7 +371,8 @@ class StreamXLiveTvActivity : Activity() {
                 }
 
                 // Parse every M3U / M3U8 playlist
-                for ((m3uUrl, defaultCountry) in playlistUrls) {
+                val builtInPlaylists = listOf("https://iptv-org.github.io/iptv/countries/pk.m3u" to "Pakistan", "https://iptv-org.github.io/iptv/languages/urd.m3u" to "Pakistan", "https://iptv-org.github.io/iptv/countries/in.m3u" to "India", "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK", "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA", "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE", "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia", "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All")
+            for ((m3uUrl, defaultCountry) in (playlistUrls + builtInPlaylists).distinctBy { it.first }) {
                     loaded.addAll(parseM3uPlaylist(m3uUrl, defaultCountry))
                 }
 
@@ -437,7 +438,7 @@ class StreamXLiveTvActivity : Activity() {
             var pendingLogo = ""
 
             for (rawLine in lines) {
-                val line = rawLine.trim()
+                val line = rawLine.trim().removePrefix("\ufeff")
                 if (line.startsWith("#EXTINF")) {
                     pendingName = line.substringAfterLast(",").trim().ifBlank { "Live Channel" }
                     pendingLogo = Regex("""tvg-logo="([^"]*)"""").find(line)?.groupValues?.getOrNull(1) ?: ""
@@ -465,6 +466,9 @@ class StreamXLiveTvActivity : Activity() {
             hay.contains("bd") || hay.contains("bangladesh") || hay.contains("somoy") || hay.contains("jamuna") -> "Bangladesh"
             hay.contains("uae") || hay.contains("dubai") || hay.contains("abu dhabi") -> "UAE"
             hay.contains("saudi") || hay.contains("makkah") || hay.contains("madinah") || hay.contains("al arabiya") -> "Saudi Arabia"
+            tvgCountry.equals("GB", true) -> "UK"
+            tvgCountry.equals("AE", true) -> "UAE"
+            tvgCountry.equals("SA", true) -> "Saudi Arabia"
             tvgCountry.isNotBlank() -> tvgCountry
             fallback.equals("All", true) -> "Pakistan"
             else -> fallback

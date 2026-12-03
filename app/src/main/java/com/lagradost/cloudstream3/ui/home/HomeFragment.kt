@@ -696,62 +696,28 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             homeMasterRecycler.setRecycledViewPool(ParentItemAdapter.sharedPool)
             homeMasterRecycler.adapter = homeMasterAdapter
         try {
-            val rootParent = homeMasterRecycler.parent as? android.view.ViewGroup
-            if (rootParent != null && rootParent.findViewWithTag<android.view.View>("streamx_next_batch_btn") == null) {
-                val nextBtn = android.widget.Button(requireContext()).apply {
-                    tag = "streamx_next_batch_btn"
-                    text = "Next / Load More (15 More Sources)  ▼"
-                    textSize = 13f
-                    isAllCaps = false
-                    setTextColor(android.graphics.Color.WHITE)
-                    setPadding(36, 20, 36, 20)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(android.graphics.Color.parseColor("#E50914"))
-                        cornerRadius = 40f
-                        setStroke(2, android.graphics.Color.parseColor("#FFD54F"))
-                    }
-                    visibility = android.view.View.GONE
-                    setOnClickListener {
-                        val sp = requireContext().getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-                        val loaded = sp.getInt("loaded_provider_count", 15)
-                        val total = sp.getInt("total_eligible_providers", 0)
-                        if (loaded >= total && total > 0) {
-                            visibility = android.view.View.GONE
-                            return@setOnClickListener
+            if (homeMasterRecycler.getTag(0x5354524D) == null) {
+                homeMasterRecycler.setTag(0x5354524D, true)
+                homeMasterRecycler.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                    private var isAutoLoadingMore = false
+                    override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                        if (dy <= 0 || isAutoLoadingMore) return
+                        if (!recyclerView.canScrollVertically(1)) {
+                            val sp = requireContext().getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                            val mode = sp.getString("home_mode", "AUTO") ?: "AUTO"
+                            val hasMore = sp.getBoolean("has_more_providers", false)
+                            val loaded = sp.getInt("loaded_provider_count", 15)
+                            val total = sp.getInt("total_eligible_providers", 0)
+                            if (mode in setOf("AUTO", "KIDS", "ADULT") && hasMore && loaded < total) {
+                                isAutoLoadingMore = true
+                                android.widget.Toast.makeText(requireContext(), "Loading more sources ($loaded/$total)...", android.widget.Toast.LENGTH_SHORT).show()
+                                sp.edit().putBoolean("load_next_batch_flag", true).apply()
+                                homeViewModel.loadAndCancel(homeViewModel.apiName.value ?: noneApi.name, forceReload = true, fromUI = true)
+                                recyclerView.postDelayed({ isAutoLoadingMore = false }, 3500L)
+                            }
                         }
-                        text = "Loading next 15 sources..."
-                        isEnabled = false
-                        sp.edit().putBoolean("load_next_batch_flag", true).apply()
-                        homeViewModel.loadAndCancel(
-                            homeViewModel.apiName.value ?: noneApi.name,
-                            forceReload = true,
-                            fromUI = true
-                        )
                     }
-                }
-                val lp = android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                    android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
-                ).apply { bottomMargin = 28 }
-                rootParent.addView(nextBtn, lp)
-
-                homeViewModel.page.observe(viewLifecycleOwner) { res ->
-                    val sp = requireContext().getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-                    val mode = sp.getString("home_mode", "AUTO") ?: "AUTO"
-                    val hasMore = sp.getBoolean("has_more_providers", false)
-                    val loaded = sp.getInt("loaded_provider_count", 0)
-                    val total = sp.getInt("total_eligible_providers", 0)
-                    val isReady = res is com.lagradost.cloudstream3.mvvm.Resource.Success
-                    if (isReady && mode in setOf("AUTO", "KIDS", "ADULT") && hasMore && loaded < total) {
-                        val rem = (total - loaded).coerceAtMost(15)
-                        nextBtn.text = "Next / Load More (+$rem Sources | $loaded/$total)  ▼"
-                        nextBtn.isEnabled = true
-                        nextBtn.visibility = android.view.View.VISIBLE
-                    } else if (isReady) {
-                        nextBtn.visibility = android.view.View.GONE
-                    }
-                }
+                })
             }
         } catch (_: Throwable) {}
 
