@@ -506,7 +506,7 @@ class HomeViewModel : ViewModel() {
                     } else {
                         _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                     }
-                    android.util.Log.d(\"StreamXHome\", \"Aggregation complete: mode=$streamxMode finalSections=${expandable.size}\")
+                    android.util.Log.d("StreamXHome", "Aggregation complete: mode=$streamxMode finalSections=${expandable.size}")
                 _page.postValue(Resource.Success(expandable))
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
