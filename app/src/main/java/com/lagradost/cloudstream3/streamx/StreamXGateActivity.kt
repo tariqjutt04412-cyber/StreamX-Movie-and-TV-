@@ -817,12 +817,20 @@ class StreamXGateActivity : Activity() {
                     // CloudStream ka apna native batch downloader call karein jo tamam repositories ke sare plugins install & load karta hai
                     val beforeCount = synchronized(com.lagradost.cloudstream3.APIHolder.apis) { com.lagradost.cloudstream3.APIHolder.apis.size }
                     try {
-                        pm.__DO_NOT_CALL_FROM_A_PLUGIN_downloadNotExistingPluginsAndLoad(applicationContext)
-                    } catch (_: Throwable) {
-                        try {
-                            pm.__DO_NOT_CALL_FROM_A_PLUGIN_updateAllOnlinePluginsAndLoadThem(this@StreamXGateActivity)
-                        } catch (_: Throwable) {}
-                    }
+                        val mBatch = pm.javaClass.declaredMethods.firstOrNull {
+                            it.name.contains("downloadNotExistingPluginsAndLoad")
+                        }?.apply { isAccessible = true }
+                        if (mBatch != null) {
+                            val pTypes = mBatch.parameterTypes
+                            if (pTypes.lastOrNull()?.name?.contains("Continuation") == true) {
+                                kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
+                                    mBatch.invoke(pm, applicationContext, cont)
+                                }
+                            } else {
+                                mBatch.invoke(pm, applicationContext)
+                            }
+                        }
+                    } catch (_: Throwable) {}
                     val afterCount = synchronized(com.lagradost.cloudstream3.APIHolder.apis) { com.lagradost.cloudstream3.APIHolder.apis.size }
 
                     if (repoAdded || afterCount > beforeCount) {
