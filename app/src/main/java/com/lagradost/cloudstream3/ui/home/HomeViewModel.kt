@@ -57,11 +57,9 @@ import kotlinx.coroutines.withContext
 import java.util.EnumSet
 import java.util.concurrent.CopyOnWriteArrayList
 
-class HomeViewModel : ViewModel() {
-    companion object {
-        private val streamXMemoryCache = java.util.concurrent.ConcurrentHashMap<String, List<ExpandableHomepageList>>()
-    }
+private val streamXMemoryCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, HomeViewModel.ExpandableHomepageList>>()
 
+class HomeViewModel : ViewModel() {
     companion object {
         suspend fun getResumeWatching(): List<DataStoreHelper.ResumeWatchingResult>? {
             val resumeWatching = withContext(Dispatchers.IO) {
@@ -367,12 +365,10 @@ class HomeViewModel : ViewModel() {
         val peekPrefs = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
         val peekNext = peekPrefs?.getBoolean("load_next_batch_flag", false) ?: false
         if (!peekNext && expandable.isEmpty()) {
-            val cachedList = streamXMemoryCache[streamxMode]
-            if (!cachedList.isNullOrEmpty()) {
-                for (sec in cachedList) {
-                    expandable[sec.list.name] = sec
-                }
-                _page.postValue(Resource.Success(expandable.values.toList()))
+            val cachedMap = streamXMemoryCache[streamxMode]
+            if (!cachedMap.isNullOrEmpty()) {
+                expandable.putAll(cachedMap)
+                _page.postValue(Resource.Success(expandable.toMap()))
             } else {
                 _page.postValue(Resource.Loading())
                 _preview.postValue(Resource.Loading())

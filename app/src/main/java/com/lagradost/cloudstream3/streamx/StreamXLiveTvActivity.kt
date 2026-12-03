@@ -336,8 +336,7 @@ class StreamXLiveTvActivity : Activity() {
     private var renderLimit: Int = 120
     private var lastPublishMs: Long = 0L
 
-    
-    private fun loadCachedChannelsNow() {
+        private fun loadCachedChannelsNow() {
         try {
             val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
             val raw = prefs.getString("iptv_cached_channels_v1", null) ?: return
@@ -387,6 +386,7 @@ class StreamXLiveTvActivity : Activity() {
     }
 
 private fun loadAllIptvSources() {
+        if (allChannels.isEmpty()) loadCachedChannelsNow()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val loaded = java.util.Collections.synchronizedList(mutableListOf<LiveChannel>())
             fun publishChannels(force: Boolean = false) {
@@ -433,8 +433,7 @@ private fun loadAllIptvSources() {
             val otherPlaylists = listOf(
                 "https://iptv-org.github.io/iptv/countries/in.m3u" to "India",
                 "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK",
-                "https:
-        if (allChannels.isEmpty()) loadCachedChannelsNow()//iptv-org.github.io/iptv/countries/us.m3u" to "USA",
+                "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA",
                 "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE",
                 "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia",
                 "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All"
