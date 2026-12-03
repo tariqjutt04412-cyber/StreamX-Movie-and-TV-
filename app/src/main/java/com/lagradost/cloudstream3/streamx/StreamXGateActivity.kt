@@ -722,7 +722,7 @@ class StreamXGateActivity : Activity() {
         }
     }
 
-    private fun // Handled in MainActivity.startStreamXVerifiedRepoSync() {
+    private fun syncAdminRepositories(token: String?) {
         thread {
             try {
                 val isAdmin = getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).getBoolean("is_admin", false)
