@@ -845,7 +845,7 @@ class StreamXGateActivity : Activity() {
     }
 
     private fun openCloudStream() {
-        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { // Handled in MainActivity.startStreamXVerifiedRepoSync() }
+        // Handled in MainActivity.startStreamXVerifiedRepoSync()
         installCrashGuard()
         try {
             startActivity(Intent(this, AccountSelectActivity2::class.java))
