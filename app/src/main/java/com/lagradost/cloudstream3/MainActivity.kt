@@ -1303,13 +1303,16 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             "moviesmod", "uhdmovies", "filmy", "katmovie", "streamplay", "superstream",
             "multi", "4khdhub", "mkvcinemas", "dotmovies", "skymovies", "extramovies", "bolly"
         )
-        synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-            val sorted = com.lagradost.cloudstream3.APIHolder.apis.sortedByDescending { api ->
-                val n = api.name.lowercase()
-                if (hindiKeys.any { n.contains(it) }) 100 else 0
+        synchronized<Unit>(com.lagradost.cloudstream3.APIHolder.apis) {
+            val list = com.lagradost.cloudstream3.APIHolder.apis as? MutableList<com.lagradost.cloudstream3.MainAPI>
+            if (list != null) {
+                val sorted = list.sortedByDescending { api ->
+                    val n = api.name.lowercase()
+                    if (hindiKeys.any { n.contains(it) }) 100 else 0
+                }
+                list.clear()
+                list.addAll(sorted)
             }
-            com.lagradost.cloudstream3.APIHolder.apis.clear()
-            com.lagradost.cloudstream3.APIHolder.apis.addAll(sorted)
         }
     }
 
