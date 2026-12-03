@@ -1,4 +1,5 @@
 package com.lagradost.cloudstream3.ui.home
+import com.lagradost.cloudstream3.newMovieSearchResponse
 
 import android.os.Build
 import androidx.lifecycle.LiveData
