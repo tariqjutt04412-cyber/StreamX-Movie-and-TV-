@@ -107,13 +107,15 @@ private fun loadStreamXDiskCache(ctx: android.content.Context?, mode: String): M
                 } catch (_: Throwable) { com.lagradost.cloudstream3.TvType.Movie }
                 val poster = it.optString("posterUrl").ifBlank { null }
                 list.add(
-                    com.lagradost.cloudstream3.MovieSearchResponse(
+                    com.lagradost.cloudstream3.newMovieSearchResponse(
                         it.optString("name"),
                         it.optString("url"),
-                        it.optString("apiName"),
-                        tvType,
-                        poster
-                    )
+                        tvType
+                    ) {
+                        this.posterUrl = poster
+                    }.apply {
+                        this.apiName = it.optString("apiName")
+                    }
                 )
             }
             if (list.isNotEmpty()) {
