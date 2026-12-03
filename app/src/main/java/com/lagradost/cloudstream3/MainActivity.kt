@@ -1,4 +1,6 @@
 package com.lagradost.cloudstream3
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -1270,7 +1272,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
                 for (repo in activeRepos) {
                     try {
-                        val wrappers = rm.getRepoPlugins(repo)
+                        val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
                         android.util.Log.d(tag, "4. Fetched ${wrappers.size} plugins from ${repo.name}")
                         for (wrapper in wrappers) {
                             val sp = wrapper.plugin
