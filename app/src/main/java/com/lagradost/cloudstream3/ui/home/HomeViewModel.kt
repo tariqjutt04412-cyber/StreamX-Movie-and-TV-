@@ -1,5 +1,4 @@
 package com.lagradost.cloudstream3.ui.home
-import com.lagradost.cloudstream3.newMovieSearchResponse
 
 import android.os.Build
 import androidx.lifecycle.LiveData
@@ -107,15 +106,19 @@ private fun loadStreamXDiskCache(ctx: android.content.Context?, mode: String): M
                     com.lagradost.cloudstream3.TvType.valueOf(it.optString("type", "Movie"))
                 } catch (_: Throwable) { com.lagradost.cloudstream3.TvType.Movie }
                 val poster = it.optString("posterUrl").ifBlank { null }
+                val itemName = it.optString("name")
+                val itemUrl = it.optString("url")
+                val itemApi = it.optString("apiName")
                 list.add(
-                    com.lagradost.cloudstream3.newMovieSearchResponse(
-                        it.optString("name"),
-                        it.optString("url"),
-                        tvType
-                    ) {
-                        this.posterUrl = poster
-                    }.apply {
-                        this.apiName = it.optString("apiName")
+                    object : com.lagradost.cloudstream3.SearchResponse {
+                        override var name: String = itemName
+                        override var url: String = itemUrl
+                        override var apiName: String = itemApi
+                        override var type: com.lagradost.cloudstream3.TvType? = tvType
+                        override var posterUrl: String? = poster
+                        override var posterHeaders: Map<String, String>? = null
+                        override var quality: com.lagradost.cloudstream3.SearchQuality? = null
+                        override var id: Int? = null
                     }
                 )
             }
