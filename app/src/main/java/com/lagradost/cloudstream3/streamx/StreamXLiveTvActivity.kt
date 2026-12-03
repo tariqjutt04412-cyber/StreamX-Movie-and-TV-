@@ -476,6 +476,18 @@ class StreamXLiveTvActivity : Activity() {
         }
     }
 
+    private fun extractM3uAttr(line: String, attr: String): String {
+        val marker = "$attr="
+        val idx = line.indexOf(marker, ignoreCase = true)
+        if (idx == -1) return ""
+        val after = line.substring(idx + marker.length).trimStart()
+        return when {
+            after.startsWith('"') -> after.drop(1).substringBefore('"')
+            after.startsWith('\'') -> after.drop(1).substringBefore('\'')
+            else -> after.substringBefore(' ').substringBefore(',')
+        }
+    }
+
     private fun parseM3uText(body: String, defaultCountry: String): List<LiveChannel> {
         val result = mutableListOf<LiveChannel>()
         var pendingName = ""
@@ -486,9 +498,9 @@ class StreamXLiveTvActivity : Activity() {
             val line = rawLine.trim().removePrefix("\ufeff")
             if (line.startsWith("#EXTINF")) {
                 pendingName = line.substringAfterLast(",").trim().ifBlank { "Live Channel" }
-                pendingLogo = Regex("tvg-logo="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
-                val rawCountry = Regex("tvg-country="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
-                val rawGroup = Regex("group-title="([^"]*)"").find(line)?.groupValues?.getOrNull(1) ?: ""
+                pendingLogo = extractM3uAttr(line, "tvg-logo")
+                val rawCountry = extractM3uAttr(line, "tvg-country")
+                val rawGroup = extractM3uAttr(line, "group-title")
                 pendingCountry = detectCountry(rawCountry, rawGroup, pendingName, defaultCountry)
                 pendingCategory = detectCategory(rawGroup, pendingName)
             } else if (line.startsWith("http://") || line.startsWith("https://")) {
