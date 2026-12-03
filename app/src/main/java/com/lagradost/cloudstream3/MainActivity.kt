@@ -1394,7 +1394,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                                     val sp = wrapper.plugin
                                     if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) continue
                                     if (!seenInternal.add(sp.internalName.lowercase())) continue
-                                    kotlinx.coroutines.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    launch(kotlinx.coroutines.Dispatchers.IO) {
                                         semaphore.acquire()
                                         try {
                                             val ok = pm.downloadPlugin(this@MainActivity, sp.url, null, sp.internalName, repo.url, true)
