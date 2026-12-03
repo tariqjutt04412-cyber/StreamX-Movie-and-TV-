@@ -333,54 +333,15 @@ class StreamXLiveTvActivity : Activity() {
 
     private fun loadAllIptvSources() {
         thread {
-            val loaded = mutableListOf<LiveChannel>()
-            withToken { token ->
-                // 1. Fetch Admin-configured individual IPTV channels from Firestore
-                val chJson = httpGetJson(fsUrl("iptv_channels?pageSize=200"), token)
-                val chDocs = chJson?.optJSONArray("documents")
-                if (chDocs != null) {
-                    for (i in 0 until chDocs.length()) {
-                        val doc = chDocs.getJSONObject(i)
-                        val id = doc.optString("name").substringAfterLast("/")
-                        val fields = doc.optJSONObject("fields") ?: continue
-                        val name = fields.optJSONObject("name")?.optString("stringValue") ?: continue
-                        val url = fields.optJSONObject("streamUrl")?.optString("stringValue") ?: continue
-                        val country = fields.optJSONObject("country")?.optString("stringValue")?.ifBlank { "Pakistan" } ?: "Pakistan"
-                        val cat = fields.optJSONObject("category")?.optString("stringValue")?.ifBlank { "Entertainment" } ?: "Entertainment"
-                        val logo = fields.optJSONObject("logoUrl")?.optString("stringValue") ?: ""
-                        if (url.isNotBlank()) {
-                            loaded.add(LiveChannel(id, name, country, cat, url, logo))
-                        }
-                    }
-                }
-
-                // 2. Fetch Admin-configured All-Country M3U Playlists from Firestore
-                val plJson = httpGetJson(fsUrl("iptv_playlists?pageSize=50"), token)
-                val plDocs = plJson?.optJSONArray("documents")
-                val playlistUrls = mutableListOf<Pair<String, String>>()
-                if (plDocs != null) {
-                    for (i in 0 until plDocs.length()) {
-                        val fields = plDocs.getJSONObject(i).optJSONObject("fields") ?: continue
-                        val m3uUrl = (fields.optJSONObject("url")?.optString("stringValue")
-                    ?: fields.optJSONObject("m3uUrl")?.optString("stringValue")
-                    ?: fields.optJSONObject("link")?.optString("stringValue")
-                    ?: "").trim()
-                        val defCountry = fields.optJSONObject("country")?.optString("stringValue")?.ifBlank { "All" } ?: "All"
-                        if (m3uUrl.isNotBlank()) playlistUrls.add(m3uUrl to defCountry)
-                    }
-                }
-
-                // Parse every M3U / M3U8 playlist
-                val builtInPlaylists = listOf("https://iptv-org.github.io/iptv/countries/pk.m3u" to "Pakistan", "https://iptv-org.github.io/iptv/languages/urd.m3u" to "Pakistan", "https://iptv-org.github.io/iptv/countries/in.m3u" to "India", "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK", "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA", "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE", "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia", "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All")
-            for ((m3uUrl, defaultCountry) in (playlistUrls + builtInPlaylists).distinctBy { it.first }) {
-                    loaded.addAll(parseM3uPlaylist(m3uUrl, defaultCountry))
-                }
-
+            val loaded = java.util.Collections.synchronizedList(mutableListOf<LiveChannel>())
+            fun publishChannels() {
+                val snapshot = synchronized(loaded) { loaded.distinctBy { it.streamUrl } }
+                if (snapshot.isEmpty()) return
                 runOnUiThread {
                     allChannels.clear()
-                    allChannels.addAll(loaded.distinctBy { it.streamUrl })
+                    allChannels.addAll(snapshot)
                     for (ch in allChannels) {
-                        if (ch.country.isNotBlank() && dynamicCountries.keys.none { it.equals(ch.country, ignoreCase = true) }) {
+                        if (ch.country.isNotBlank() && dynamicCountries.keys.none { it.equals(ch.country, true) }) {
                             dynamicCountries[ch.country] = "🌐 ${ch.country}"
                         }
                     }
@@ -388,6 +349,62 @@ class StreamXLiveTvActivity : Activity() {
                     renderChannels()
                 }
             }
+
+            val priorityPlaylists = listOf(
+                "https://iptv-org.github.io/iptv/countries/pk.m3u" to "Pakistan",
+                "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/pk.m3u" to "Pakistan",
+                "https://iptv-org.github.io/iptv/languages/urd.m3u" to "Pakistan"
+            )
+            for ((url, country) in priorityPlaylists) {
+                loaded.addAll(parseM3uPlaylist(url, country))
+                publishChannels()
+            }
+
+            val otherPlaylists = listOf(
+                "https://iptv-org.github.io/iptv/countries/in.m3u" to "India",
+                "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK",
+                "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA",
+                "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE",
+                "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia",
+                "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All"
+            )
+            for ((url, country) in otherPlaylists) {
+                loaded.addAll(parseM3uPlaylist(url, country))
+                publishChannels()
+            }
+
+            try {
+                withToken { token ->
+                    val chJson = httpGetJson(fsUrl("iptv_channels?pageSize=200"), token)
+                    val chDocs = chJson?.optJSONArray("documents")
+                    if (chDocs != null) {
+                        for (i in 0 until chDocs.length()) {
+                            val doc = chDocs.getJSONObject(i)
+                            val id = doc.optString("name").substringAfterLast("/")
+                            val fields = doc.optJSONObject("fields") ?: continue
+                            val name = fields.optJSONObject("name")?.optString("stringValue") ?: continue
+                            val url = fields.optJSONObject("streamUrl")?.optString("stringValue") ?: continue
+                            val country = fields.optJSONObject("country")?.optString("stringValue")?.ifBlank { "Pakistan" } ?: "Pakistan"
+                            val cat = fields.optJSONObject("category")?.optString("stringValue")?.ifBlank { "Entertainment" } ?: "Entertainment"
+                            val logo = fields.optJSONObject("logoUrl")?.optString("stringValue") ?: ""
+                            if (url.isNotBlank()) loaded.add(LiveChannel(id, name, country, cat, url, logo))
+                        }
+                    }
+                    val plJson = httpGetJson(fsUrl("iptv_playlists?pageSize=50"), token)
+                    val plDocs = plJson?.optJSONArray("documents")
+                    if (plDocs != null) {
+                        for (i in 0 until plDocs.length()) {
+                            val fields = plDocs.getJSONObject(i).optJSONObject("fields") ?: continue
+                            val m3uUrl = (fields.optJSONObject("url")?.optString("stringValue")
+                                ?: fields.optJSONObject("m3uUrl")?.optString("stringValue")
+                                ?: fields.optJSONObject("link")?.optString("stringValue") ?: "").trim()
+                            val defCountry = fields.optJSONObject("country")?.optString("stringValue")?.ifBlank { "Pakistan" } ?: "Pakistan"
+                            if (m3uUrl.isNotBlank()) loaded.addAll(parseM3uPlaylist(m3uUrl, defCountry))
+                        }
+                    }
+                    publishChannels()
+                }
+            } catch (_: Throwable) {}
         }
     }
 

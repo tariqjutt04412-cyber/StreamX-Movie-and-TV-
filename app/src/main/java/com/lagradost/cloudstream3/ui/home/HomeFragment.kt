@@ -702,7 +702,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     private var isAutoLoadingMore = false
                     override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
                         if (dy <= 0 || isAutoLoadingMore) return
-                        if (!recyclerView.canScrollVertically(1)) {
+                        val lm = recyclerView.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+                        val nearBottom = if (lm != null && lm.itemCount > 0) lm.findLastVisibleItemPosition() >= lm.itemCount - 3 else !recyclerView.canScrollVertically(1)
+                        if (nearBottom) {
                             val sp = requireContext().getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                             val mode = sp.getString("home_mode", "AUTO") ?: "AUTO"
                             val hasMore = sp.getBoolean("has_more_providers", false)

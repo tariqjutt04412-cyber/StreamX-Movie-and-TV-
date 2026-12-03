@@ -155,7 +155,7 @@ class StreamXMusicActivity : Activity() {
             val matches = withContext(Dispatchers.IO) {
                 val apis = synchronized(APIHolder.apis) { APIHolder.apis.toList() }
                     .filter { !it.supportedTypes.contains(TvType.NSFW) }
-                    .take(25)
+                    .sortedByDescending { if (listOf("youtube", "music", "audio", "hindi", "urdu", "desi", "multi").any { k -> it.name.lowercase().contains(k) }) 1 else 0 }
 
                 val keywords = query.lowercase().split(" ").filter { it.length >= 3 }
                 val collected = mutableListOf<SearchResponse>()

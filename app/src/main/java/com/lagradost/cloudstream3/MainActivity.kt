@@ -1382,46 +1382,49 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
                     com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toMutableSet()
                 }
-                var newlyLoaded = 0
+                val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
 
-                for (repo in activeRepos) {
-                    try {
-                        val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
-                        android.util.Log.d(tag, "4. Fetched ${wrappers.size} plugins from ${repo.name}")
-                        for (wrapper in wrappers) {
-                            val sp = wrapper.plugin
-                            if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) {
-                                continue
+                val tasks = mutableListOf<java.util.concurrent.Callable<Unit>>()
+                    val seenInternal = loadedNames.map { it.lowercase() }.toMutableSet()
+                    for (repo in activeRepos) {
+                        try {
+                            val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
+                            for (wrapper in wrappers) {
+                                val sp = wrapper.plugin
+                                if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) continue
+                                if (!seenInternal.add(sp.internalName.lowercase())) continue
+                                tasks.add(java.util.concurrent.Callable {
+                                    try {
+                                        val ok = pm.downloadPlugin(
+                                            this@MainActivity,
+                                            sp.url,
+                                            null,
+                                            sp.internalName,
+                                            repo.url,
+                                            true
+                                        )
+                                        if (ok) {
+                                            val count = newlyLoaded.incrementAndGet()
+                                            if (count % 15 == 0) {
+                                                runOnUiThread { reloadHomeEvent.invoke(true) }
+                                            }
+                                        }
+                                    } catch (_: Throwable) {}
+                                })
                             }
-                            try {
-                                android.util.Log.d(tag, "5. Downloading & loading plugin: ${sp.internalName} (${sp.url})")
-                                val ok = pm.downloadPlugin(
-                                    this@MainActivity,
-                                    sp.url,
-                                    null,
-                                    sp.internalName,
-                                    repo.url,
-                                    true
-                                )
-                                if (ok) {
-                                    newlyLoaded++
-                                    loadedNames.add(sp.internalName)
-                                    android.util.Log.d(tag, "6. Loaded plugin OK: ${sp.internalName}")
-                                } else {
-                                    android.util.Log.e(tag, "Plugin download returned false: ${sp.internalName}")
-                                }
-                            } catch (e: Throwable) {
-                                android.util.Log.e(tag, "Plugin failed (${sp.internalName}): ${e.message}")
-                            }
-                        }
-                    } catch (e: Throwable) {
-                        android.util.Log.e(tag, "Repo plugins fetch failed (${repo.url}): ${e.message}")
+                        } catch (_: Throwable) {}
                     }
-                }
+                    android.util.Log.d(tag, "4. Total pending plugins to auto-download: ${tasks.size}")
+                    val dlPool = java.util.concurrent.Executors.newFixedThreadPool(6)
+                    try {
+                        dlPool.invokeAll(tasks)
+                    } finally {
+                        dlPool.shutdown()
+                    }
 
                 if (newlyLoaded > 0) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        android.util.Log.d(tag, "7. Reloading Home Screen with $newlyLoaded new plugins")
+                        android.util.Log.d(tag, "7. Reloading Home Screen with ${newlyLoaded.get()} new plugins")
                         reloadHomeEvent.invoke(true)
                     }
                 }
