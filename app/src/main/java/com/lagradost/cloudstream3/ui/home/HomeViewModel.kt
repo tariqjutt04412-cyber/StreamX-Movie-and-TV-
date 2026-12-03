@@ -326,7 +326,34 @@ class HomeViewModel : ViewModel() {
         _apiName.postValue(repo?.name)
         _randomItems.postValue(listOf())
 
-        if (repo?.hasMainPage != true) {
+        val streamxMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            ?.getString("home_mode", "AUTO") ?: "AUTO"
+        val isExplicitProvider = api.name != noneApi.name && api.name != randomApi.name
+        val allApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+            com.lagradost.cloudstream3.APIHolder.apis.toList()
+        }
+        val filteredByMode = allApis.filter { candidate ->
+            val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW)
+            val isLive = candidate.supportedTypes.size == 1 && candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live)
+            val isKids = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Cartoon) ||
+                candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
+                candidate.name.contains("kid", true) || candidate.name.contains("cartoon", true)
+            when (streamxMode) {
+                "ADULT" -> hasAdult
+                "KIDS" -> !hasAdult && !isLive && isKids
+                else -> !hasAdult && !isLive // Auto: A-to-Z Movies, Series, Dramas, Anime, Cartoons (Live TV & 18+ alag)
+            }
+        }
+        val eligibleModeMainPageApis = filteredByMode.filter { it.hasMainPage }
+        val canRunStreamxAggregation = streamxMode in setOf("AUTO", "KIDS", "ADULT") &&
+            !isExplicitProvider &&
+            eligibleModeMainPageApis.isNotEmpty()
+        android.util.Log.d(
+            "StreamXHome",
+            "load(api=${api.name}) mode=$streamxMode explicit=$isExplicitProvider allApis=${allApis.size} modeApis=${filteredByMode.size} mainPageApis=${eligibleModeMainPageApis.size} runAgg=$canRunStreamxAggregation"
+        )
+
+        if (!canRunStreamxAggregation && repo?.hasMainPage != true) {
             _page.postValue(Resource.Success(emptyMap()))
             _preview.postValue(Resource.Failure(false, "No homepage"))
             return@ioSafe
@@ -338,28 +365,18 @@ class HomeViewModel : ViewModel() {
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
 
-        val streamxMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-            ?.getString("home_mode", "AUTO") ?: "AUTO"
-        val allApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-            com.lagradost.cloudstream3.APIHolder.apis.toList()
-        }
-        val filteredByMode = allApis.filter { api ->
-            val hasAdult = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW)
-            val isLive = api.supportedTypes.size == 1 && api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live)
-            val isKids = api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Cartoon) ||
-                api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
-                api.name.contains("kid", true) || api.name.contains("cartoon", true)
-            when (streamxMode) {
-                "ADULT" -> hasAdult
-                "KIDS" -> !hasAdult && !isLive && isKids
-                else -> !hasAdult && !isLive // Auto: A-to-Z Movies, Series, Dramas, Anime, Cartoons (Live TV & 18+ alag)
-            }
-        }
-        val reposToLoad = if (filteredByMode.isNotEmpty()) {
+        val reposToLoad = if (canRunStreamxAggregation) {
+            eligibleModeMainPageApis.map { APIRepository(it) }
+        } else if (isExplicitProvider) {
+            listOfNotNull(repo)
+        } else if (filteredByMode.isNotEmpty()) {
             filteredByMode.map { APIRepository(it) }
         } else {
             val fallback = context?.filterProviderByPreferredMedia().orEmpty()
             if (fallback.isNotEmpty()) fallback.map { APIRepository(it) } else listOfNotNull(repo)
+        }
+        if (canRunStreamxAggregation) {
+            android.util.Log.d("StreamXHome", "Starting $streamxMode aggregation across ${reposToLoad.size} eligible providers")
         }
 
         val aggregatedHomePages = java.util.Collections.synchronizedList(mutableListOf<com.lagradost.cloudstream3.HomePageResponse>())
@@ -489,7 +506,8 @@ class HomeViewModel : ViewModel() {
                     } else {
                         _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                     }
-                    _page.postValue(Resource.Success(expandable))
+                    android.util.Log.d(\"StreamXHome\", \"Aggregation complete: mode=$streamxMode finalSections=${expandable.size}\")
+                _page.postValue(Resource.Success(expandable))
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
                     logError(e)
@@ -609,8 +627,14 @@ class HomeViewModel : ViewModel() {
                 return@ioSafe
             }
 
+            val streamxMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                ?.getString("home_mode", "AUTO") ?: "AUTO"
             val api = getApiFromNameNull(preferredApiName)
-            if (preferredApiName == noneApi.name) {
+            if (streamxMode in setOf("AUTO", "KIDS", "ADULT") && (preferredApiName == null || preferredApiName == noneApi.name || preferredApiName == randomApi.name)) {
+                android.util.Log.d("StreamXHome", "loadAndCancel routing preferredApiName=$preferredApiName to mode=$streamxMode")
+                if (fromUI && preferredApiName == noneApi.name) DataStoreHelper.currentHomePage = noneApi.name
+                loadAndCancel(noneApi)
+            } else if (preferredApiName == noneApi.name) {
                 // just set to random
                 if (fromUI) DataStoreHelper.currentHomePage = noneApi.name
                 loadAndCancel(noneApi)
