@@ -59,6 +59,76 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 private val streamXMemoryCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, HomeViewModel.ExpandableHomepageList>>()
 
+private fun saveStreamXDiskCache(ctx: android.content.Context?, mode: String, map: Map<String, HomeViewModel.ExpandableHomepageList>) {
+    if (ctx == null || map.isEmpty()) return
+    try {
+        val root = org.json.JSONArray()
+        for ((_, sec) in map.entries.take(30)) {
+            val itemsArr = org.json.JSONArray()
+            for (item in sec.list.list.take(25)) {
+                itemsArr.put(org.json.JSONObject().apply {
+                    put("name", item.name)
+                    put("url", item.url)
+                    put("apiName", item.apiName)
+                    put("posterUrl", item.posterUrl ?: "")
+                    put("type", item.type?.name ?: "Movie")
+                })
+            }
+            if (itemsArr.length() > 0) {
+                root.put(org.json.JSONObject().apply {
+                    put("title", sec.list.name)
+                    put("items", itemsArr)
+                })
+            }
+        }
+        if (root.length() > 0) {
+            ctx.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().putString("disk_home_cache_$mode", root.toString()).apply()
+        }
+    } catch (_: Throwable) {}
+}
+
+private fun loadStreamXDiskCache(ctx: android.content.Context?, mode: String): Map<String, HomeViewModel.ExpandableHomepageList> {
+    if (ctx == null) return emptyMap()
+    val out = linkedMapOf<String, HomeViewModel.ExpandableHomepageList>()
+    try {
+        val raw = ctx.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            .getString("disk_home_cache_$mode", null) ?: return emptyMap()
+        val root = org.json.JSONArray(raw)
+        for (i in 0 until root.length()) {
+            val secObj = root.getJSONObject(i)
+            val title = secObj.optString("title")
+            val itemsArr = secObj.optJSONArray("items") ?: continue
+            val list = ArrayList<com.lagradost.cloudstream3.SearchResponse>(itemsArr.length())
+            for (j in 0 until itemsArr.length()) {
+                val it = itemsArr.getJSONObject(j)
+                val tvType = try {
+                    com.lagradost.cloudstream3.TvType.valueOf(it.optString("type", "Movie"))
+                } catch (_: Throwable) { com.lagradost.cloudstream3.TvType.Movie }
+                val poster = it.optString("posterUrl").ifBlank { null }
+                list.add(
+                    com.lagradost.cloudstream3.MovieSearchResponse(
+                        it.optString("name"),
+                        it.optString("url"),
+                        it.optString("apiName"),
+                        tvType,
+                        poster
+                    )
+                )
+            }
+            if (list.isNotEmpty()) {
+                out[title] = HomeViewModel.ExpandableHomepageList(
+                    com.lagradost.cloudstream3.HomePageList(title, list),
+                    1,
+                    true
+                )
+            }
+        }
+    } catch (_: Throwable) {}
+    return out
+}
+
+
 class HomeViewModel : ViewModel() {
     companion object {
         suspend fun getResumeWatching(): List<DataStoreHelper.ResumeWatchingResult>? {
@@ -365,8 +435,9 @@ class HomeViewModel : ViewModel() {
         val peekPrefs = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
         val peekNext = peekPrefs?.getBoolean("load_next_batch_flag", false) ?: false
         if (!peekNext && expandable.isEmpty()) {
-            val cachedMap = streamXMemoryCache[streamxMode]
+            val cachedMap = streamXMemoryCache[streamxMode] ?: loadStreamXDiskCache(context, streamxMode)
             if (!cachedMap.isNullOrEmpty()) {
+                streamXMemoryCache[streamxMode] = cachedMap
                 expandable.putAll(cachedMap)
                 _page.postValue(Resource.Success(expandable.toMap()))
             } else {
