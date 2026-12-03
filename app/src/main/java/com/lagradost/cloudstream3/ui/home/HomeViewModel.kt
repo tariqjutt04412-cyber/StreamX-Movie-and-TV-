@@ -59,6 +59,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class HomeViewModel : ViewModel() {
     companion object {
+        private val streamXMemoryCache = java.util.concurrent.ConcurrentHashMap<String, List<ExpandableHomepageList>>()
+    }
+
+    companion object {
         suspend fun getResumeWatching(): List<DataStoreHelper.ResumeWatchingResult>? {
             val resumeWatching = withContext(Dispatchers.IO) {
                 getAllResumeStateIds()?.mapNotNull { id ->
@@ -360,8 +364,20 @@ class HomeViewModel : ViewModel() {
         }
 
 
-        _page.postValue(Resource.Loading())
-        _preview.postValue(Resource.Loading())
+        val peekPrefs = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        val peekNext = peekPrefs?.getBoolean("load_next_batch_flag", false) ?: false
+        if (!peekNext && expandable.isEmpty()) {
+            val cachedList = streamXMemoryCache[streamxMode]
+            if (!cachedList.isNullOrEmpty()) {
+                for (sec in cachedList) {
+                    expandable[sec.list.name] = sec
+                }
+                _page.postValue(Resource.Success(expandable.values.toList()))
+            } else {
+                _page.postValue(Resource.Loading())
+                _preview.postValue(Resource.Loading())
+            }
+        }
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
 

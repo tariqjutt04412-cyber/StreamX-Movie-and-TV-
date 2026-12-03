@@ -333,13 +333,69 @@ class StreamXLiveTvActivity : Activity() {
     }
 
     private var lastIptvError: String = ""
+    private var renderLimit: Int = 120
+    private var lastPublishMs: Long = 0L
 
-    private fun loadAllIptvSources() {
+    
+    private fun loadCachedChannelsNow() {
+        try {
+            val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            val raw = prefs.getString("iptv_cached_channels_v1", null) ?: return
+            val arr = org.json.JSONArray(raw)
+            val restored = ArrayList<LiveChannel>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                restored.add(LiveChannel(
+                    o.optString("id"),
+                    o.optString("name"),
+                    o.optString("country", "Pakistan"),
+                    o.optString("category", "Entertainment"),
+                    o.optString("streamUrl"),
+                    o.optString("logoUrl")
+                ))
+            }
+            if (restored.isNotEmpty()) {
+                allChannels.clear()
+                allChannels.addAll(restored)
+                for (ch in allChannels) {
+                    if (ch.country.isNotBlank() && dynamicCountries.keys.none { it.equals(ch.country, true) }) {
+                        dynamicCountries[ch.country] = "🌐 ${ch.country}"
+                    }
+                }
+                renderCountryPills()
+                renderChannels()
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun saveChannelsToCache(list: List<LiveChannel>) {
+        try {
+            val arr = org.json.JSONArray()
+            for (ch in list.take(1500)) {
+                arr.put(org.json.JSONObject().apply {
+                    put("id", ch.id)
+                    put("name", ch.name)
+                    put("country", ch.country)
+                    put("category", ch.category)
+                    put("streamUrl", ch.streamUrl)
+                    put("logoUrl", ch.logoUrl)
+                })
+            }
+            getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().putString("iptv_cached_channels_v1", arr.toString()).apply()
+        } catch (_: Throwable) {}
+    }
+
+private fun loadAllIptvSources() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val loaded = java.util.Collections.synchronizedList(mutableListOf<LiveChannel>())
-            fun publishChannels() {
+            fun publishChannels(force: Boolean = false) {
                 val snapshot = synchronized(loaded) { loaded.distinctBy { it.streamUrl } }
                 if (snapshot.isEmpty()) return
+                saveChannelsToCache(snapshot)
+                val now = System.currentTimeMillis()
+                if (!force && allChannels.isNotEmpty() && (now - lastPublishMs) < 3500L) return
+                lastPublishMs = now
                 runOnUiThread {
                     allChannels.clear()
                     allChannels.addAll(snapshot)
@@ -377,7 +433,8 @@ class StreamXLiveTvActivity : Activity() {
             val otherPlaylists = listOf(
                 "https://iptv-org.github.io/iptv/countries/in.m3u" to "India",
                 "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK",
-                "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA",
+                "https:
+        if (allChannels.isEmpty()) loadCachedChannelsNow()//iptv-org.github.io/iptv/countries/us.m3u" to "USA",
                 "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE",
                 "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia",
                 "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All"
@@ -587,7 +644,8 @@ class StreamXLiveTvActivity : Activity() {
             return
         }
 
-        for (ch in filtered) {
+        val visibleList = filtered.take(renderLimit)
+            for (ch in visibleList) {
             val isFav = favs.contains(ch.id)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -641,6 +699,18 @@ class StreamXLiveTvActivity : Activity() {
             row.addView(playBtn)
             channelListBox.addView(row, matchWrap())
         }
+            if (filtered.size > renderLimit) {
+                val moreBtn = android.widget.Button(this).apply {
+                    text = "Load More Channels (+${filtered.size - renderLimit})"
+                    setTextColor(android.graphics.Color.WHITE)
+                    background = roundBox(android.graphics.Color.parseColor("#D32F2F"), android.graphics.Color.parseColor("#FFD54F"), 14)
+                    setOnClickListener {
+                        renderLimit += 120
+                        renderChannels()
+                    }
+                }
+                channelListBox.addView(moreBtn)
+            }
     }
 
     private fun playChannel(ch: LiveChannel) {

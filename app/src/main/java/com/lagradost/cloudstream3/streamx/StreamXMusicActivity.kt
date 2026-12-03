@@ -18,6 +18,10 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
 import kotlinx.coroutines.*
 
 class StreamXMusicActivity : Activity() {
+    companion object {
+        var pendingResult: com.lagradost.cloudstream3.SearchResponse? = null
+    }
+
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var searchJob: Job? = null
@@ -197,17 +201,14 @@ class StreamXMusicActivity : Activity() {
                     background = roundBox(Color.parseColor("#161C2C"), Color.parseColor("#263238"), 12)
                     layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
                     setOnClickListener {
-                        try {
-                            loadSearchResult(item)
-                        } catch (_: Throwable) {
-                            val i = Intent(this@StreamXMusicActivity, MainActivity::class.java).apply {
-                                action = Intent.ACTION_SEARCH
-                                putExtra("query", item.name)
-                                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            }
-                            startActivity(i)
-                        }
+                    pendingResult = item
+                    val i = android.content.Intent(this@StreamXMusicActivity, com.lagradost.cloudstream3.MainActivity::class.java).apply {
+                        putExtra("streamx_open_pending_result", true)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     }
+                    startActivity(i)
+                    finish()
+                }
                 }
                 val t1 = TextView(this@StreamXMusicActivity).apply {
                     text = "▶  ${item.name}"

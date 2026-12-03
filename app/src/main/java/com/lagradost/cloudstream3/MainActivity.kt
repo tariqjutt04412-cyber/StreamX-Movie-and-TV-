@@ -648,6 +648,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onResume() {
+        com.lagradost.cloudstream3.streamx.StreamXMusicActivity.pendingResult?.let { pending ->
+            com.lagradost.cloudstream3.streamx.StreamXMusicActivity.pendingResult = null
+            window?.decorView?.postDelayed({
+                try { loadSearchResult(pending) } catch (_: Throwable) {}
+            }, 250L)
+        }
         super.onResume()
         afterPluginsLoadedEvent += ::onAllPluginsLoaded
         setActivityInstance(this)
@@ -1291,12 +1297,44 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
     private val streamXSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    private fun prioritizeStreamXProviders() {
+        val hindiKeys = listOf(
+            "hindi", "urdu", "bollywood", "desi", "pak", "hdhub", "vegamovies",
+            "moviesmod", "uhdmovies", "filmy", "katmovie", "streamplay", "superstream",
+            "multi", "4khdhub", "mkvcinemas", "dotmovies", "skymovies", "extramovies", "bolly"
+        )
+        synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+            val sorted = com.lagradost.cloudstream3.APIHolder.apis.sortedByDescending { api ->
+                val n = api.name.lowercase()
+                if (hindiKeys.any { n.contains(it) }) 100 else 0
+            }
+            com.lagradost.cloudstream3.APIHolder.apis.clear()
+            com.lagradost.cloudstream3.APIHolder.apis.addAll(sorted)
+        }
+    }
+
     private fun startStreamXVerifiedRepoSync() {
+        prioritizeStreamXProviders()
+        val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        val lastSyncMs = prefs.getLong("last_full_sync_ms", 0L)
+        val existingCount = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+            com.lagradost.cloudstream3.APIHolder.apis.size
+        }
+        if (existingCount >= 550 && (System.currentTimeMillis() - lastSyncMs) < 24L * 3600L * 1000L) {
+            return
+        }
         if (!streamXSyncActive.compareAndSet(false, true)) return
+
+        try {
+            val defPrefs = getSharedPreferences("${packageName}_preferences", android.content.Context.MODE_PRIVATE)
+            if (!defPrefs.getBoolean("nsfw", false)) {
+                defPrefs.edit().putBoolean("nsfw", true).putBoolean("enable_nsfw", true).apply()
+            }
+        } catch (_: Throwable) {}
+
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val tag = "StreamXSync"
             try {
-                val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                 val token = prefs.getString("id_token", null)
                 val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
                 val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
@@ -1336,7 +1374,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     "https://raw.githubusercontent.com/lawlietbr/cs3-extensions/builds/repo.json",
                     "https://raw.githubusercontent.com/doGior/doGiors-CS3/builds/repo.json",
                     "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/repo.json",
-                    "https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json"
+                    "https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json",
+                    "https://raw.githubusercontent.com/coxju/cs-ext-coxju/builds/repo.json",
+                    "https://raw.githubusercontent.com/Luna712/cloudstream-extensions/builds/repo.json",
+                    "https://raw.githubusercontent.com/megix/cs-extensions/builds/repo.json",
+                    "https://raw.githubusercontent.com/kraptor123/cs-nsfw/builds/repo.json",
+                    "https://raw.githubusercontent.com/redblack01/cs3-nsfw/builds/repo.json"
                 )
                 val allUrls = (builtInMasterRepos + parsedUrls + localUrls).distinct()
                 prefs.edit().putString("verified_repo_urls_cache", allUrls.joinToString("\n")).apply()
@@ -1384,14 +1427,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
-                val failedCount = java.util.concurrent.atomic.AtomicInteger(0)
-                val lastErrRef = java.util.concurrent.atomic.AtomicReference<String>("")
-                val semaphore = kotlinx.coroutines.sync.Semaphore(5)
+                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
                 val loadMutex = kotlinx.coroutines.sync.Mutex()
 
                 if (pendingList.isNotEmpty()) {
                     runOnUiThread {
-                        android.widget.Toast.makeText(applicationContext, "Installing ${pendingList.size} plugins in background...", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(applicationContext, "Syncing ${pendingList.size} plugins once in background...", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
 
@@ -1404,25 +1445,22 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         launch(kotlinx.coroutines.Dispatchers.IO) {
                             semaphore.acquire()
                             try {
-                                val downloaded = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                                var downloaded = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
                                     pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
                                 } ?: false
+                                if (!downloaded) {
+                                    downloaded = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                        pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
+                                    } ?: false
+                                }
                                 if (downloaded) {
-                                    val activated = loadMutex.withLock {
+                                    loadMutex.withLock {
                                         pm.loadSinglePlugin(applicationContext, pInternal) ||
                                             pm.loadSinglePlugin(applicationContext, pName)
                                     }
-                                    val c = newlyLoaded.incrementAndGet()
-                                    if (activated && c % 20 == 0) {
-                                        runOnUiThread { reloadHomeEvent.invoke(true) }
-                                    }
-                                } else {
-                                    failedCount.incrementAndGet()
-                                    lastErrRef.compareAndSet("", "Timeout/HTTP fail on $pInternal")
+                                    newlyLoaded.incrementAndGet()
                                 }
-                            } catch (e: Throwable) {
-                                failedCount.incrementAndGet()
-                                lastErrRef.set("${e.javaClass.simpleName}: ${e.message}")
+                            } catch (_: Throwable) {
                             } finally {
                                 semaphore.release()
                             }
@@ -1430,29 +1468,21 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
                 }
 
+                prioritizeStreamXProviders()
+                prefs.edit().putLong("last_full_sync_ms", System.currentTimeMillis()).apply()
+
                 if (newlyLoaded.get() > 0) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        reloadHomeEvent.invoke(true)
+                        if (existingCount < 20) reloadHomeEvent.invoke(true)
                         android.widget.Toast.makeText(
                             applicationContext,
-                            "Plugins Installed: +${newlyLoaded.get()} (Skipped: ${failedCount.get()})",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                } else if (failedCount.get() > 0) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        android.widget.Toast.makeText(
-                            applicationContext,
-                            "Plugin Error: ${lastErrRef.get()}",
+                            "All ${newlyLoaded.get()} new plugins saved permanently!",
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
                 }
             } catch (e: Throwable) {
-                android.util.Log.e(tag, "Fatal sync error: ${e.message}", e)
-                runOnUiThread {
-                    android.widget.Toast.makeText(applicationContext, "Sync Error: ${e.javaClass.simpleName}: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
-                }
+                android.util.Log.e(tag, "Sync error: ${e.message}", e)
             } finally {
                 streamXSyncActive.set(false)
             }
