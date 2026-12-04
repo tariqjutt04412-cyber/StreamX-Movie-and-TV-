@@ -167,7 +167,7 @@ class StreamXMusicActivity : Activity() {
                 for (api in apis) {
                     if (!isActive || collected.size >= 40) break
                     try {
-                        val res = withTimeoutOrNull(4500L) { api.search(query) }.orEmpty()
+                        val res = withTimeoutOrNull(4500L) { kotlinx.coroutines.withTimeoutOrNull(7000L) { api.search(query) } }.orEmpty()
                         val filtered = res.filter { item ->
                             val hay = "${item.name} ${item.apiName}".lowercase()
                             keywords.any { k -> hay.contains(k) }
