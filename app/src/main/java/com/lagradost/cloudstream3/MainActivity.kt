@@ -1297,130 +1297,141 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     private val streamXSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var streamXPopupWatcherStarted = false
+    private var streamXSetupOverlay: android.view.View? = null
+    private var streamXSetupStatusText: android.widget.TextView? = null
+    private var streamXSetupProgressBar: android.widget.ProgressBar? = null
 
-    private val streamXGlobalShieldInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    private fun installGlobalAdAndPopupShield(app: android.app.Application) {
-            if (!streamXGlobalShieldInstalled.compareAndSet(false, true)) return
-            val blockedPhrases = listOf(
-                "monthly support goal",
-                "support allforu",
-                "not affiliated with the cloudstream",
-                "premium streaming plugins",
-                "support goal",
-                "buy me a coffee",
-                "ko-fi.com",
-                "join our telegram",
-                "join telegram channel",
-                "support our work",
-                "sponsored ad"
-            )
-
-            fun containsAdText(v: android.view.View?): Boolean {
-                if (v == null) return false
-                if (v is android.widget.TextView) {
-                    val t = v.text?.toString()?.lowercase() ?: ""
-                    if (blockedPhrases.any { t.contains(it) }) return true
+    private fun showUrduFirstTimeSetupOverlay() {
+        runOnUiThread {
+            if (streamXSetupOverlay != null || isFinishing || isDestroyed) return@runOnUiThread
+            try {
+                val root = android.widget.FrameLayout(this).apply {
+                    setBackgroundColor(android.graphics.Color.parseColor("#F2090C12"))
+                    isClickable = true
+                    isFocusable = true
+                    elevation = 100f
                 }
-                if (v is android.view.ViewGroup) {
-                    for (i in 0 until v.childCount) {
-                        if (containsAdText(v.getChildAt(i))) return true
+                val card = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(64, 64, 64, 64)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(android.graphics.Color.parseColor("#161B26"))
+                        cornerRadius = 42f
+                        setStroke(3, android.graphics.Color.parseColor("#3B82F6"))
                     }
                 }
-                return false
-            }
+                val titleTv = android.widget.TextView(this).apply {
+                    text = "StreamX پہلی بار سیٹ اپ"
+                    textSize = 22f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(android.graphics.Color.WHITE)
+                    gravity = android.view.Gravity.CENTER
+                }
+                val msgTv = android.widget.TextView(this).apply {
+                    text = "براہِ کرم تھوڑا انتظار کریں…\nاس وقت تمام موویز، ڈرامہ اور 18+ پلگ انز انسٹال ہو رہے ہیں۔\nیہ سیٹ اپ صرف پہلی بار ہو رہا ہے، دوبارہ کبھی لوڈنگ نہیں ہوگی۔"
+                    textSize = 15.5f
+                    setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+                    gravity = android.view.Gravity.CENTER
+                    setLineSpacing(8f, 1.15f)
+                    setPadding(0, 28, 0, 32)
+                }
+                val pb = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    progress = 5
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        24
+                    )
+                }
+                val countTv = android.widget.TextView(this).apply {
+                    text = "پلگ انز تیار کیے جا رہے ہیں..."
+                    textSize = 14f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(android.graphics.Color.parseColor("#60A5FA"))
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, 24, 0, 0)
+                }
+                card.addView(titleTv)
+                card.addView(msgTv)
+                card.addView(pb)
+                card.addView(countTv)
 
-            fun clickDismissButtonIfFound(v: android.view.View?): Boolean {
-                if (v == null) return false
-                if (v is android.widget.TextView) {
-                    val t = v.text?.toString()?.trim()?.lowercase() ?: ""
-                    if (t == "maybe later" || t == "close" || t == "dismiss" || t == "no thanks" || t == "cancel" || t == "skip" || t == "x" || t == "×") {
-                        if (v.isClickable) {
-                            v.performClick()
-                            return true
-                        }
-                        (v.parent as? android.view.View)?.let { p ->
-                            if (p.isClickable) {
-                                p.performClick()
-                                return true
-                            }
-                        }
+                val lp = android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.CENTER
+                ).apply {
+                    setMargins(48, 48, 48, 48)
+                }
+                root.addView(card, lp)
+                window?.addContentView(
+                    root,
+                    android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                streamXSetupOverlay = root
+                streamXSetupStatusText = countTv
+                streamXSetupProgressBar = pb
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun updateUrduSetupProgress(done: Int, total: Int) {
+        runOnUiThread {
+            try {
+                if (total > 0) {
+                    val pct = ((done * 100) / total).coerceIn(5, 100)
+                    streamXSetupProgressBar?.progress = pct
+                    streamXSetupStatusText?.text = "انسٹال ہو رہے ہیں: $done / $total پلگ انز ($pct%)"
+                }
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun hideUrduFirstTimeSetupOverlay() {
+        runOnUiThread {
+            try {
+                streamXSetupOverlay?.let { ov ->
+                    (ov.parent as? android.view.ViewGroup)?.removeView(ov)
+                }
+                streamXSetupOverlay = null
+                streamXSetupStatusText = null
+                streamXSetupProgressBar = null
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun promptLiveApkUpdateIfAvailable(apkUrl: String, note: String) {
+        if (apkUrl.isBlank() || !apkUrl.startsWith("http")) return
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            try {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("StreamX نئی اپڈیٹ دستیاب ہے")
+                    .setMessage(note.ifBlank { "ایپ کا نیا اور بہتر ورژن آ گیا ہے۔ ابھی اپڈیٹ کریں تاکہ تمام نئے فیچرز چالو ہو جائیں۔" })
+                    .setCancelable(true)
+                    .setPositiveButton("ابھی اپڈیٹ کریں") { _, _ ->
+                        try {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(apkUrl)))
+                        } catch (_: Throwable) {}
                     }
-                }
-                if (v is android.view.ViewGroup) {
-                    for (i in 0 until v.childCount) {
-                        if (clickDismissButtonIfFound(v.getChildAt(i))) return true
-                    }
-                }
-                return false
-            }
-
-            app.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
-                private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-                private val activeWatchers = java.util.concurrent.ConcurrentHashMap<Int, Runnable>()
-
-                override fun onActivityResumed(activity: android.app.Activity) {
-                    val key = System.identityHashCode(activity)
-                    if (activeWatchers.containsKey(key)) return
-                    val task = object : Runnable {
-                        override fun run() {
-                            if (activity.isFinishing || activity.isDestroyed || !activeWatchers.containsKey(key)) return
-                            try {
-                                if (activity is androidx.fragment.app.FragmentActivity) {
-                                    for (frag in activity.supportFragmentManager.fragments) {
-                                        if (frag is androidx.fragment.app.DialogFragment && containsAdText(frag.view)) {
-                                            try { frag.dismissAllowingStateLoss() } catch (_: Throwable) {}
-                                        }
-                                    }
-                                }
-                                val wmgClass = Class.forName("android.view.WindowManagerGlobal")
-                                val wmg = wmgClass.getMethod("getInstance").invoke(null)
-                                val names = wmgClass.getMethod("getViewRootNames").invoke(wmg) as? Array<*>
-                                val getRoot = wmgClass.getMethod("getRootView", String::class.java)
-                                val decor = activity.window?.decorView
-                                if (names != null) {
-                                    for (n in names) {
-                                        val root = getRoot.invoke(wmg, n.toString()) as? android.view.View
-                                        if (root != null && root != decor && root.visibility == android.view.View.VISIBLE && containsAdText(root)) {
-                                            root.visibility = android.view.View.GONE
-                                            if (!clickDismissButtonIfFound(root)) {
-                                                try {
-                                                    activity.windowManager.removeViewImmediate(root)
-                                                } catch (_: Throwable) {}
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch (_: Throwable) {}
-                            handler.postDelayed(this, 350L)
-                        }
-                    }
-                    activeWatchers[key] = task
-                    handler.postDelayed(task, 250L)
-                }
-
-                override fun onActivityPaused(activity: android.app.Activity) {
-                    val key = System.identityHashCode(activity)
-                    activeWatchers.remove(key)?.let { handler.removeCallbacks(it) }
-                }
-
-                override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
-                override fun onActivityStarted(a: android.app.Activity) {}
-                override fun onActivityStopped(a: android.app.Activity) {}
-                override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
-                override fun onActivityDestroyed(a: android.app.Activity) {
-                    val key = System.identityHashCode(a)
-                    activeWatchers.remove(key)?.let { handler.removeCallbacks(it) }
-                }
-            })
+                    .setNegativeButton("بعد میں", null)
+                    .show()
+            } catch (_: Throwable) {}
+        }
     }
 
     private fun prioritizeStreamXProviders() {
-        val topHindiDramaKeys = listOf(
-            "megix", "indflix", "vegamovies", "moviesmod", "hdhub", "uhdmovies",
-            "multimovies", "katmovie", "filmy", "extramovies", "bolly", "desi",
-            "hindi", "urdu", "hindidrama", "kisskh", "dramacool", "hitv", "dorama",
-            "streamplay", "superstream", "topmovies", "rogmovies", "4khdhub", "mkvcinemas"
+        val topWorkingKeys = listOf(
+            "streamplay", "superstream", "megix", "indflix", "vegamovies", "moviesmod",
+            "hdhub", "uhdmovies", "multimovies", "katmovie", "filmy", "extramovies",
+            "bolly", "desi", "hindi", "urdu", "hindidrama", "kisskh", "dramacool",
+            "hitv", "dorama", "topmovies", "rogmovies", "4khdhub", "mkvcinemas",
+            "gizli", "kraptor", "rowdy", "hexated", "phisher"
         )
         synchronized<Unit>(com.lagradost.cloudstream3.APIHolder.apis) {
             val list = com.lagradost.cloudstream3.APIHolder.apis as? MutableList<com.lagradost.cloudstream3.MainAPI>
@@ -1428,7 +1439,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 val sorted = list.sortedByDescending { api ->
                     val n = api.name.lowercase()
                     when {
-                        topHindiDramaKeys.any { n.contains(it) } -> 200
+                        topWorkingKeys.any { n.contains(it) } -> 200
                         n.contains("anime") || n.contains("hentai") || n.contains("donghua") -> -50
                         else -> 10
                     }
@@ -1445,7 +1456,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             val ed = defPrefs.edit()
                 .putBoolean("nsfw", true)
                 .putBoolean("enable_nsfw", true)
-                .putInt("dns_pref", 1) // Cloudflare 1.1.1.1 DoH to bypass ISP blocks
+                .putInt("dns_pref", 1)
             val nsfwResId = resources.getIdentifier("nsfw_key", "string", packageName)
             if (nsfwResId != 0) ed.putBoolean(getString(nsfwResId), true)
             val dnsResId = resources.getIdentifier("dns_pref", "string", packageName)
@@ -1454,9 +1465,114 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         } catch (_: Throwable) {}
     }
 
+    private fun startContinuousPopupSuppressor() {
+        if (streamXPopupWatcherStarted) return
+        streamXPopupWatcherStarted = true
+        val blockedPhrases = listOf(
+            "monthly support goal",
+            "support allforu",
+            "not affiliated with the cloudstream",
+            "premium streaming plugins",
+            "support goal",
+            "buy me a coffee",
+            "ko-fi.com",
+            "join our telegram",
+            "join telegram channel",
+            "support our work",
+            "sponsored ad"
+        )
+
+        fun containsAdText(v: android.view.View?): Boolean {
+            if (v == null) return false
+            if (v is android.widget.TextView) {
+                val t = v.text?.toString()?.lowercase() ?: ""
+                if (blockedPhrases.any { t.contains(it) }) return true
+            }
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (containsAdText(v.getChildAt(i))) return true
+                }
+            }
+            return false
+        }
+
+        fun clickDismissIfFound(v: android.view.View?): Boolean {
+            if (v == null) return false
+            if (v is android.widget.TextView) {
+                val t = v.text?.toString()?.trim()?.lowercase() ?: ""
+                if (t == "maybe later" || t == "close" || t == "dismiss" || t == "no thanks" || t == "cancel" || t == "skip" || t == "x" || t == "×") {
+                    if (v.isClickable) { v.performClick(); return true }
+                    (v.parent as? android.view.View)?.let { p -> if (p.isClickable) { p.performClick(); return true } }
+                }
+            }
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (clickDismissIfFound(v.getChildAt(i))) return true
+                }
+            }
+            return false
+        }
+
+        application.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            private val activeWatchers = java.util.concurrent.ConcurrentHashMap<Int, Runnable>()
+
+            override fun onActivityResumed(activity: android.app.Activity) {
+                val key = System.identityHashCode(activity)
+                if (activeWatchers.containsKey(key)) return
+                val task = object : Runnable {
+                    override fun run() {
+                        if (activity.isFinishing || activity.isDestroyed || !activeWatchers.containsKey(key)) return
+                        try {
+                            if (activity is androidx.fragment.app.FragmentActivity) {
+                                for (frag in activity.supportFragmentManager.fragments) {
+                                    if (frag is androidx.fragment.app.DialogFragment && containsAdText(frag.view)) {
+                                        try { frag.dismissAllowingStateLoss() } catch (_: Throwable) {}
+                                    }
+                                }
+                            }
+                            val wmgClass = Class.forName("android.view.WindowManagerGlobal")
+                            val wmg = wmgClass.getMethod("getInstance").invoke(null)
+                            val names = wmgClass.getMethod("getViewRootNames").invoke(wmg) as? Array<*>
+                            val getRoot = wmgClass.getMethod("getRootView", String::class.java)
+                            val decor = activity.window?.decorView
+                            if (names != null) {
+                                for (n in names) {
+                                    val root = getRoot.invoke(wmg, n.toString()) as? android.view.View
+                                    if (root != null && root != decor && root != streamXSetupOverlay && root.visibility == android.view.View.VISIBLE && containsAdText(root)) {
+                                        root.visibility = android.view.View.GONE
+                                        if (!clickDismissIfFound(root)) {
+                                            try { activity.windowManager.removeViewImmediate(root) } catch (_: Throwable) {}
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                        handler.postDelayed(this, 350L)
+                    }
+                }
+                activeWatchers[key] = task
+                handler.postDelayed(task, 250L)
+            }
+
+            override fun onActivityPaused(activity: android.app.Activity) {
+                val key = System.identityHashCode(activity)
+                activeWatchers.remove(key)?.let { handler.removeCallbacks(it) }
+            }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityStarted(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {
+                val key = System.identityHashCode(a)
+                activeWatchers.remove(key)?.let { handler.removeCallbacks(it) }
+            }
+        })
+    }
+
     private fun startStreamXVerifiedRepoSync() {
-        installGlobalAdAndPopupShield(application)
         configureStreamXNetworkAndVault()
+        startContinuousPopupSuppressor()
         prioritizeStreamXProviders()
         val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
         if (!streamXSyncActive.compareAndSet(false, true)) return
@@ -1464,37 +1580,64 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val tag = "StreamXSync"
             try {
-                // Wait 4.5s so existing .cs3 plugins on phone storage load first (NEVER resets to 0)
-                kotlinx.coroutines.delay(4500L)
-                prioritizeStreamXProviders()
-
-                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                kotlinx.coroutines.delay(1500L)
                 val pm = com.lagradost.cloudstream3.plugins.PluginManager
+                val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
+                val alreadyOnDisk = try {
+                    pm.getPluginsOnline().map { it.internalName.lowercase() }.toMutableSet()
+                } catch (_: Throwable) { mutableSetOf() }
 
+                // Always check Firebase app_settings/public for live remote repo links & live OTA APK updates
                 val token = prefs.getString("id_token", null)
                 val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
                 val parsedUrls = mutableListOf<String>()
                 try {
                     val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
                         requestMethod = "GET"
-                        connectTimeout = 8000
-                        readTimeout = 8000
+                        connectTimeout = 7000
+                        readTimeout = 7000
                         if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
                     }
                     if (conn.responseCode in 200..299) {
                         val body = conn.inputStream.bufferedReader().use { it.readText() }
                         val json = org.json.JSONObject(body)
-                        val arr = json.optJSONObject("fields")?.optJSONObject("verified_repo_urls")?.optJSONObject("arrayValue")?.optJSONArray("values")
+                        val fields = json.optJSONObject("fields")
+                        val arr = fields?.optJSONObject("verified_repo_urls")?.optJSONObject("arrayValue")?.optJSONArray("values")
                         if (arr != null) {
                             for (i in 0 until arr.length()) {
                                 val u = arr.getJSONObject(i).optString("stringValue").trim()
                                 if (u.startsWith("http")) parsedUrls.add(u)
                             }
                         }
+                        // Live OTA APK Update Check (for all customer phones)
+                        val remoteVer = fields?.optJSONObject("latest_version_code")?.optString("integerValue")?.toIntOrNull() ?: 0
+                        val remoteApkUrl = fields?.optJSONObject("latest_apk_url")?.optString("stringValue")?.trim() ?: ""
+                        val remoteNote = fields?.optJSONObject("update_message")?.optString("stringValue")?.trim() ?: ""
+                        val localVer = try {
+                            packageManager.getPackageInfo(packageName, 0).longVersionCode.toInt()
+                        } catch (_: Throwable) { 1 }
+                        if (remoteVer > localVer && remoteApkUrl.startsWith("http")) {
+                            promptLiveApkUpdateIfAvailable(remoteApkUrl, remoteNote)
+                        }
                     }
                 } catch (_: Throwable) {}
 
-                val cachedSeedSet = prefs.getStringSet("saved_master_repo_urls_v1", emptySet()) ?: emptySet()
+                val firstTimeDone = prefs.getBoolean("streamx_first_time_all_installed_v1", false)
+                val lastRemoteSig = prefs.getString("last_remote_repo_sig", "") ?: ""
+                val newRemoteSig = parsedUrls.sorted().joinToString("|")
+
+                // If first-time install already finished AND no new remote Firebase links were added, skip immediately (0.1s launch)
+                if (firstTimeDone && alreadyOnDisk.size >= 100 && newRemoteSig == lastRemoteSig) {
+                    prioritizeStreamXProviders()
+                    return@launch
+                }
+
+                // Show Urdu setup overlay ONLY on the very first install (never for silent background remote updates)
+                val showOverlayNow = !firstTimeDone && alreadyOnDisk.size < 100
+                if (showOverlayNow) {
+                    showUrduFirstTimeSetupOverlay()
+                }
+
                 val builtInMasterRepos = listOf(
                     "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
                     "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
@@ -1502,16 +1645,21 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
                     "https://raw.githubusercontent.com/Kraptor123/Cs-GizliKeyif/refs/heads/master/repo.json"
                 )
-                val seedUrls = (builtInMasterRepos + parsedUrls + cachedSeedSet).distinct()
-                val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
+                val seedUrls = (builtInMasterRepos + parsedUrls).distinct()
+
+                val skipRepoKeywords = listOf(
+                    "italian", "french", "german", "vietnamese", "polish", "russian",
+                    "spanish", "brazil", "portuguese", "arabic", "3rabi", "turkish",
+                    "indonesian", "thai", "korean-raw", "testplugins", "example", "bnyro", "yorik", "mourad"
+                )
 
                 val expandedUrls = linkedSetOf<String>()
                 expandedUrls.addAll(seedUrls)
                 for (rUrl in seedUrls) {
                     try {
                         val c = (java.net.URL(rUrl).openConnection() as java.net.HttpURLConnection).apply {
-                            connectTimeout = 10000
-                            readTimeout = 10000
+                            connectTimeout = 8000
+                            readTimeout = 8000
                         }
                         if (c.responseCode in 200..299) {
                             val rawTxt = c.inputStream.bufferedReader().use { it.readText() }
@@ -1519,41 +1667,53 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             if (inc != null) {
                                 for (k in 0 until inc.length()) {
                                     val sub = inc.optString(k).trim()
-                                    if (sub.startsWith("http")) expandedUrls.add(sub)
+                                    val lowSub = sub.lowercase()
+                                    if (sub.startsWith("http") && skipRepoKeywords.none { lowSub.contains(it) }) {
+                                        expandedUrls.add(sub)
+                                    }
                                 }
                             }
                         }
                     } catch (_: Throwable) {}
                 }
 
-                prefs.edit().putStringSet("saved_master_repo_urls_v1", expandedUrls).apply()
-
-                for (rUrl in expandedUrls) {
-                    try {
-                        val parsedRepo = rm.parseRepository(rUrl) ?: continue
-                        if (existingUrls.add(rUrl)) {
-                            rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsedRepo.name.ifBlank { "StreamX Repo" }, rUrl))
+                val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
+                val repoSemaphore = kotlinx.coroutines.sync.Semaphore(10)
+                kotlinx.coroutines.coroutineScope {
+                    for (rUrl in expandedUrls) {
+                        launch(kotlinx.coroutines.Dispatchers.IO) {
+                            repoSemaphore.acquire()
+                            try {
+                                val parsedRepo = rm.parseRepository(rUrl) ?: return@launch
+                                synchronized(existingUrls) {
+                                    if (existingUrls.add(rUrl)) {
+                                        rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsedRepo.name.ifBlank { "StreamX Repo" }, rUrl))
+                                    }
+                                }
+                            } catch (_: Throwable) {
+                            } finally {
+                                repoSemaphore.release()
+                            }
                         }
-                    } catch (_: Throwable) {}
+                    }
                 }
 
                 val activeRepos = rm.getRepositories()
                 val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
                     com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toMutableSet()
                 }
-                val alreadyOnDisk = try {
-                    pm.getPluginsOnline().map { it.internalName.lowercase() }.toMutableSet()
-                } catch (_: Throwable) { mutableSetOf() }
-
                 val seenInternal = (loadedNames.map { it.lowercase() } + alreadyOnDisk).toMutableSet()
                 val rawPending = mutableListOf<Array<String>>()
+                val brokenPluginKeywords = listOf("testprovider", "example", "broken", "deprecated", "empty")
+
                 for (repo in activeRepos) {
                     try {
                         val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
                         for (wrapper in wrappers) {
                             val sp = wrapper.plugin
-                            if (alreadyOnDisk.contains(sp.internalName.lowercase()) &&
-                                loadedNames.none { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) {
+                            val lowName = (sp.name + " " + sp.internalName).lowercase()
+                            if (brokenPluginKeywords.any { lowName.contains(it) }) continue
+                            if (alreadyOnDisk.contains(sp.internalName.lowercase())) {
                                 try {
                                     pm.loadSinglePlugin(applicationContext, sp.internalName) ||
                                         pm.loadSinglePlugin(applicationContext, sp.name)
@@ -1567,72 +1727,77 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     } catch (_: Throwable) {}
                 }
 
-                if (rawPending.isEmpty()) {
-                    prioritizeStreamXProviders()
-                    return@launch
-                }
-
-                val priorityWords = listOf("megix", "indflix", "vegamovies", "moviesmod", "hdhub", "uhd", "multimovies", "katmovie", "filmy", "hindi", "bolly", "desi", "kisskh", "dramacool", "hitv", "streamplay", "superstream", "gizli")
+                val priorityWords = listOf(
+                    "streamplay", "superstream", "megix", "indflix", "vegamovies", "moviesmod",
+                    "hdhub", "uhd", "multimovies", "katmovie", "filmy", "hindi", "bolly",
+                    "desi", "kisskh", "dramacool", "hitv", "gizli", "kraptor", "rowdy", "hexated", "phisher"
+                )
                 val pendingList = rawPending.sortedByDescending { arr ->
                     val low = (arr[1] + " " + arr[3]).lowercase()
                     if (priorityWords.any { low.contains(it) }) 100 else 0
                 }
 
+                val totalToInstall = pendingList.size
+                val doneCount = java.util.concurrent.atomic.AtomicInteger(0)
                 val loadMutex = kotlinx.coroutines.sync.Mutex()
+                if (showOverlayNow) updateUrduSetupProgress(0, totalToInstall)
 
-                suspend fun downloadWithRetry(item: Array<String>): Boolean {
-                    val pUrl = item[0]
-                    val pInternal = item[1]
-                    val pRepoUrl = item[2]
-                    val pName = item[3]
-                    for (attempt in 1..3) {
-                        try {
-                            val ok = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
-                            } ?: false
-                            if (ok) {
-                                loadMutex.withLock {
-                                    pm.loadSinglePlugin(applicationContext, pInternal) ||
-                                        pm.loadSinglePlugin(applicationContext, pName)
-                                }
-                                return true
-                            }
-                        } catch (_: Throwable) {}
-                        kotlinx.coroutines.delay(1000L * attempt)
-                    }
-                    return false
-                }
-
-                for (item in pendingList.take(4)) {
-                    downloadWithRetry(item)
-                }
-                prioritizeStreamXProviders()
-                val apisAfterStage1 = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-                    com.lagradost.cloudstream3.APIHolder.apis.size
-                }
-                if (apisAfterStage1 > 0) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        reloadHomeEvent.invoke(true)
-                    }
-                }
-
-                val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+                val semaphore = kotlinx.coroutines.sync.Semaphore(12)
                 kotlinx.coroutines.coroutineScope {
-                    for (item in pendingList.drop(4)) {
+                    for (item in pendingList) {
+                        val pUrl = item[0]
+                        val pInternal = item[1]
+                        val pRepoUrl = item[2]
+                        val pName = item[3]
                         launch(kotlinx.coroutines.Dispatchers.IO) {
                             semaphore.acquire()
                             try {
-                                downloadWithRetry(item)
+                                var ok = false
+                                for (attempt in 1..2) {
+                                    try {
+                                        ok = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+                                            pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
+                                        } ?: false
+                                        if (ok) break
+                                    } catch (_: Throwable) {}
+                                }
+                                if (ok) {
+                                    loadMutex.withLock {
+                                        pm.loadSinglePlugin(applicationContext, pInternal) ||
+                                            pm.loadSinglePlugin(applicationContext, pName)
+                                    }
+                                }
+                            } catch (_: Throwable) {
                             } finally {
+                                val current = doneCount.incrementAndGet()
+                                if (showOverlayNow && (current % 4 == 0 || current == totalToInstall)) {
+                                    updateUrduSetupProgress(current, totalToInstall)
+                                }
                                 semaphore.release()
                             }
                         }
                     }
                 }
+
                 prioritizeStreamXProviders()
-                prefs.edit().putBoolean("streamx_plugins_frozen_forever", true).apply()
+                prefs.edit()
+                    .putBoolean("streamx_first_time_all_installed_v1", true)
+                    .putString("last_remote_repo_sig", newRemoteSig)
+                    .apply()
+                if (showOverlayNow) {
+                    hideUrduFirstTimeSetupOverlay()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        reloadHomeEvent.invoke(true)
+                        android.widget.Toast.makeText(
+                            applicationContext,
+                            "مبارک ہو! تمام پلگ انز ہمیشہ کے لیے انسٹال ہو گئے ہیں۔",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             } catch (e: Throwable) {
                 android.util.Log.e(tag, "Sync error: ${e.message}", e)
+                hideUrduFirstTimeSetupOverlay()
             } finally {
                 streamXSyncActive.set(false)
             }

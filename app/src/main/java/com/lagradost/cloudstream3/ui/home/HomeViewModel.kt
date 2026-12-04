@@ -543,7 +543,7 @@ class HomeViewModel : ViewModel() {
                     val spKeep = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                     val keepPreviousBatch = (spKeep?.getInt("loaded_provider_count", 15) ?: 15) > 15 && (spKeep?.getString("last_loaded_mode", "") == streamxMode)
                     spKeep?.edit()?.putString("last_loaded_mode", streamxMode)?.apply()
-                    if (!keepPreviousBatch) expandable.clear()
+                    if (!keepPreviousBatch) if (expandable.isEmpty()) expandable.clear()
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
                     val seenTitles = HashSet<String>()
