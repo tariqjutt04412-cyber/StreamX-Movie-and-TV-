@@ -412,8 +412,8 @@ class HomeViewModel : ViewModel() {
             com.lagradost.cloudstream3.APIHolder.apis.toList()
         }
         val filteredByMode = allApis.filter { candidate ->
-                        val strictAdultRegex = Regex("(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)")
-            val strictLiveRegex = Regex("(?i)(iptv|live\s*tv|tv\s*channel|livestream|news\s*live|sports\s*live)")
+                        val strictAdultRegex = Regex("""(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)""")
+            val strictLiveRegex = Regex("""(?i)(iptv|live\s*tv|tv\s*channel|livestream|news\s*live|sports\s*live)""")
             val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
                 strictAdultRegex.containsMatchIn(candidate.name) ||
                 strictAdultRegex.containsMatchIn(candidate.mainUrl)
