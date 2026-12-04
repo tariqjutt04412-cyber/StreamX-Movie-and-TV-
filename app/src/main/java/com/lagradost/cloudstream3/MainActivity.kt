@@ -1201,6 +1201,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     private fun showStreamXFirstLoginUrduGuide() {
         try {
             val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("streamx_plugins_frozen_forever", false)) return
             val userKey = prefs.getString("logged_in_uid", null)
                 ?: prefs.getString("user_email", null)
                 ?: "default_user"
@@ -1631,6 +1632,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
                 }
                 prioritizeStreamXProviders()
+                prefs.edit().putBoolean("streamx_plugins_frozen_forever", true).apply()
             } catch (e: Throwable) {
                 android.util.Log.e(tag, "Sync error: ${e.message}", e)
             } finally {

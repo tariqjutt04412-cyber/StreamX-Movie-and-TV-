@@ -340,7 +340,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                             api.supportedTypes.any {
                                 types.contains(it)
                             }
-                        }.sortedBy { it.name.lowercase() }
+                        }.sortedByDescending { api ->
+            val n = api.name.lowercase()
+            if (listOf("megix", "indflix", "vegamovies", "moviesmod", "hdhub", "uhdmovies", "multimovies", "katmovie", "filmy", "extramovies", "bolly", "desi", "hindi", "urdu", "kisskh", "dramacool", "hitv", "streamplay", "superstream", "4khdhub", "mkvcinemas").any { n.contains(it) }) 100 else 0
+        }
 
                         val names = currentValidApis.map {
                             if (isMultiLang) "${
