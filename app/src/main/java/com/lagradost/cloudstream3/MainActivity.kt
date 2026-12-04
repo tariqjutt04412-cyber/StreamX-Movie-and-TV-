@@ -1298,10 +1298,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
     private val streamXSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    companion object {
-        private val streamXGlobalShieldInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val streamXGlobalShieldInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        fun installGlobalAdAndPopupShield(app: android.app.Application) {
+    private fun installGlobalAdAndPopupShield(app: android.app.Application) {
             if (!streamXGlobalShieldInstalled.compareAndSet(false, true)) return
             val blockedPhrases = listOf(
                 "monthly support goal",
@@ -1414,7 +1413,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     activeWatchers.remove(key)?.let { handler.removeCallbacks(it) }
                 }
             })
-        }
     }
 
     private fun prioritizeStreamXProviders() {
