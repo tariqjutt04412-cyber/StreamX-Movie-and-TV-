@@ -1678,6 +1678,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
+                val repoListMutex = kotlinx.coroutines.sync.Mutex()
                 val repoSemaphore = kotlinx.coroutines.sync.Semaphore(10)
                 kotlinx.coroutines.coroutineScope {
                     for (rUrl in expandedUrls) {
@@ -1685,10 +1686,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             repoSemaphore.acquire()
                             try {
                                 val parsedRepo = rm.parseRepository(rUrl) ?: return@launch
-                                synchronized(existingUrls) {
-                                    if (existingUrls.add(rUrl)) {
-                                        rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsedRepo.name.ifBlank { "StreamX Repo" }, rUrl))
-                                    }
+                                val isNew = repoListMutex.withLock { existingUrls.add(rUrl) }
+                                if (isNew) {
+                                    rm.addRepository(com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(parsedRepo.name.ifBlank { "StreamX Repo" }, rUrl))
                                 }
                             } catch (_: Throwable) {
                             } finally {
