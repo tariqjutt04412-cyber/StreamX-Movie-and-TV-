@@ -57,6 +57,7 @@ import kotlinx.coroutines.withContext
 import java.util.EnumSet
 import java.util.concurrent.CopyOnWriteArrayList
 
+private var lastStreamXLoadedMode: String = ""
 private val streamXMemoryCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, HomeViewModel.ExpandableHomepageList>>()
 
 private fun saveStreamXDiskCache(ctx: android.content.Context?, mode: String, map: Map<String, HomeViewModel.ExpandableHomepageList>) {
@@ -411,8 +412,13 @@ class HomeViewModel : ViewModel() {
             com.lagradost.cloudstream3.APIHolder.apis.toList()
         }
         val filteredByMode = allApis.filter { candidate ->
-            val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW)
-            val isLive = candidate.supportedTypes.size == 1 && candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live)
+                        val strictAdultRegex = Regex("(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)")
+            val strictLiveRegex = Regex("(?i)(iptv|live\s*tv|tv\s*channel|livestream|news\s*live|sports\s*live)")
+            val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
+                strictAdultRegex.containsMatchIn(candidate.name) ||
+                strictAdultRegex.containsMatchIn(candidate.mainUrl)
+            val isLive = (candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live) ||
+                strictLiveRegex.containsMatchIn(candidate.name)) && !hasAdult
             val isKids = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Cartoon) ||
                 candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
                 candidate.name.contains("kid", true) || candidate.name.contains("cartoon", true)
@@ -543,7 +549,7 @@ class HomeViewModel : ViewModel() {
                     val spKeep = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                     val keepPreviousBatch = (spKeep?.getInt("loaded_provider_count", 15) ?: 15) > 15 && (spKeep?.getString("last_loaded_mode", "") == streamxMode)
                     spKeep?.edit()?.putString("last_loaded_mode", streamxMode)?.apply()
-                    if (!keepPreviousBatch) if (expandable.isEmpty()) expandable.clear()
+                    if (!keepPreviousBatch) if (streamxMode != lastStreamXLoadedMode) { expandable.clear(); lastStreamXLoadedMode = streamxMode }
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
                     val seenTitles = HashSet<String>()

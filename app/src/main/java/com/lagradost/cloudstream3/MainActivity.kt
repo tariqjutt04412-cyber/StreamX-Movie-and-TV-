@@ -1201,6 +1201,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     private fun showStreamXFirstLoginUrduGuide() {
         try {
             val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putString("home_mode", "AUTO").putBoolean("adult_mode", false).apply()
         if (prefs.getBoolean("streamx_plugins_frozen_forever", false)) return
             val userKey = prefs.getString("logged_in_uid", null)
                 ?: prefs.getString("user_email", null)
@@ -1469,6 +1470,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         if (streamXPopupWatcherStarted) return
         streamXPopupWatcherStarted = true
         val blockedPhrases = listOf(
+            "support the repo",
+            "keep cncverse alive",
+            "keep it alive",
+            "watch an ad to support",
+            "stays free either way",
+            "awesome supporters",
+            "support powers",
             "monthly support goal",
             "support allforu",
             "not affiliated with the cloudstream",
@@ -1476,6 +1484,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             "support goal",
             "buy me a coffee",
             "ko-fi.com",
+            "patreon.com",
             "join our telegram",
             "join telegram channel",
             "support our work",
@@ -1622,18 +1631,18 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
                 } catch (_: Throwable) {}
 
-                val firstTimeDone = prefs.getBoolean("streamx_first_time_all_installed_v1", false)
+                val firstTimeDone = prefs.getBoolean("streamx_first_time_all_installed_v3", false)
                 val lastRemoteSig = prefs.getString("last_remote_repo_sig", "") ?: ""
                 val newRemoteSig = parsedUrls.sorted().joinToString("|")
 
                 // If first-time install already finished AND no new remote Firebase links were added, skip immediately (0.1s launch)
-                if (firstTimeDone && alreadyOnDisk.size >= 100 && newRemoteSig == lastRemoteSig) {
+                if (firstTimeDone && alreadyOnDisk.size >= 650 && newRemoteSig == lastRemoteSig) {
                     prioritizeStreamXProviders()
                     return@launch
                 }
 
                 // Show Urdu setup overlay ONLY on the very first install (never for silent background remote updates)
-                val showOverlayNow = !firstTimeDone && alreadyOnDisk.size < 100
+                val showOverlayNow = !firstTimeDone && alreadyOnDisk.size < 650
                 if (showOverlayNow) {
                     showUrduFirstTimeSetupOverlay()
                 }
@@ -1647,11 +1656,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 )
                 val seedUrls = (builtInMasterRepos + parsedUrls).distinct()
 
-                val skipRepoKeywords = listOf(
-                    "italian", "french", "german", "vietnamese", "polish", "russian",
-                    "spanish", "brazil", "portuguese", "arabic", "3rabi", "turkish",
-                    "indonesian", "thai", "korean-raw", "testplugins", "example", "bnyro", "yorik", "mourad"
-                )
+                val skipRepoKeywords = listOf("testplugins", "example")
 
                 val expandedUrls = linkedSetOf<String>()
                 expandedUrls.addAll(seedUrls)
@@ -1742,7 +1747,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 val loadMutex = kotlinx.coroutines.sync.Mutex()
                 if (showOverlayNow) updateUrduSetupProgress(0, totalToInstall)
 
-                val semaphore = kotlinx.coroutines.sync.Semaphore(12)
+                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
                 kotlinx.coroutines.coroutineScope {
                     for (item in pendingList) {
                         val pUrl = item[0]
@@ -1753,9 +1758,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             semaphore.acquire()
                             try {
                                 var ok = false
-                                for (attempt in 1..2) {
+                                for (attempt in 1..3) {
                                     try {
-                                        ok = kotlinx.coroutines.withTimeoutOrNull(18_000L) {
+                                        ok = kotlinx.coroutines.withTimeoutOrNull(35_000L) {
                                             pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
                                         } ?: false
                                         if (ok) break
@@ -1781,7 +1786,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
                 prioritizeStreamXProviders()
                 prefs.edit()
-                    .putBoolean("streamx_first_time_all_installed_v1", true)
+                    .putBoolean("streamx_first_time_all_installed_v3", true)
                     .putString("last_remote_repo_sig", newRemoteSig)
                     .apply()
                 if (showOverlayNow) {

@@ -106,10 +106,61 @@ class StreamXUserDashboardActivity : Activity() {
                     pCard.addView(text("Valid Until: $expiresAt", Color.rgb(203, 213, 225), 13f, false))
                     pCard.addView(text("Easypaisa: $payNum (PKR $price/month)", Color.WHITE, 13f, false))
                     pCard.addView(text("Admin WhatsApp: $waNum", Color.WHITE, 13f, false))
-                    pCard.addView(text("Tip: ہوم اسکرین کے اوپر ⚡ Auto | 🧒 Kids | 🔞 18+ بٹن سے موڈ تبدیل کریں۔", goldCol, 12f, false))
+                    pCard.addView(text("Tip: 18+ سیکشن چلانے کے لیے نیچے اپنا 4 ہندسوں والا PIN کوڈ سیٹ کریں، پھر ہوم اسکرین پر STREAMX HUB سے NSFW (18+) کھولیں۔", Color.rgb(147, 197, 253), 13f, false))
                     body.addView(pCard, matchWrap())
 
                     val sCard = card()
+                    val spPin = getSharedPreferences("streamx_prefs", MODE_PRIVATE)
+                    val curPin = spPin.getString("adult_pin", "") ?: ""
+                    val pinStatusTv = text(
+                        if (curPin.length == 4) "🔒 18+ Vault PIN Status: SET ✅ (Active)" else "🔒 18+ Vault PIN Status: NOT SET ⚠️ (Set below)",
+                        if (curPin.length == 4) Color.rgb(74, 222, 128) else Color.rgb(251, 191, 36),
+                        13.5f,
+                        true
+                    )
+                    sCard.addView(pinStatusTv)
+                    sCard.addView(btn("🔒 Set / Change 18+ Vault PIN (4-Digit)", goldCol) {
+                        val existingPin = spPin.getString("adult_pin", "") ?: ""
+                        val box = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(20), dp(12), dp(20), dp(8))
+                        }
+                        val oldInput = android.widget.EditText(this).apply {
+                            hint = "پرانا 4-Digit PIN درج کریں"
+                            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                            filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+                        }
+                        if (existingPin.length == 4) {
+                            box.addView(oldInput)
+                        }
+                        val newInput = android.widget.EditText(this).apply {
+                            hint = "نیا 4-Digit PIN درج کریں (مثلاً 1234)"
+                            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                            filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+                        }
+                        box.addView(newInput)
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("🔒 18+ VIP Vault PIN سیٹنگ")
+                            .setMessage(if (existingPin.length == 4) "PIN تبدیل کرنے کے لیے پرانا اور نیا 4 ہندسوں والا PIN لکھیں:" else "18+ سیکشن کو لاک کرنے کے لیے نیا 4 ہندسوں والا PIN کوڈ رکھیں:")
+                            .setView(box)
+                            .setPositiveButton("محفوظ کریں") { _, _ ->
+                                if (existingPin.length == 4 && oldInput.text.toString().trim() != existingPin) {
+                                    toast("❌ پرانا PIN غلط ہے!")
+                                    return@setPositiveButton
+                                }
+                                val np = newInput.text.toString().trim()
+                                if (np.length != 4 || !np.all { it.isDigit() }) {
+                                    toast("⚠️ براہِ کرم پورا 4 ہندسوں والا نمبر درج کریں!")
+                                    return@setPositiveButton
+                                }
+                                spPin.edit().putString("adult_pin", np).apply()
+                                pinStatusTv.text = "🔒 18+ Vault PIN Status: SET ✅ (Active)"
+                                pinStatusTv.setTextColor(Color.rgb(74, 222, 128))
+                                toast("✅ 18+ Vault PIN کوڈ محفوظ ہو گیا ہے!")
+                            }
+                            .setNegativeButton("کینسل", null)
+                            .show()
+                    })
                     sCard.addView(btn("🔑 Send Password Reset Email", blueBtn) {
                         val em = u.email
                         if (!em.isNullOrBlank()) {
