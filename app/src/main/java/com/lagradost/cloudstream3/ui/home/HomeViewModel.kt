@@ -462,7 +462,7 @@ class HomeViewModel : ViewModel() {
             val n = candidate.name.lowercase()
             if (listOf("hindi", "urdu", "bollywood", "desi", "pak", "hdhub", "vega", "moviesmod", "filmy", "katmovie").any { n.contains(it) }) 1 else 0
         }
-        val batchSize = 15
+        val batchSize = 3
         val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
             (prefs?.getInt("loaded_provider_count", batchSize) ?: batchSize).coerceAtMost(sortedModeApis.size)
         } else 0

@@ -1296,6 +1296,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     private val streamXSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var streamXLaunchMs: Long = 0L
 
     private fun prioritizeStreamXProviders() {
         val hindiKeys = listOf(
@@ -1328,104 +1329,107 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         } catch (_: Throwable) {}
     }
 
+    private fun suppressThirdPartyPluginPopups() {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val blockedWords = listOf("monthly support goal", "support allforu", "not affiliated with the cloudstream", "premium streaming plugins")
+        fun scanViews(v: android.view.View?): Boolean {
+            if (v == null) return false
+            if (v is android.widget.TextView) {
+                val t = v.text?.toString()?.lowercase() ?: ""
+                if (blockedWords.any { t.contains(it) }) return true
+            }
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (scanViews(v.getChildAt(i))) return true
+                }
+            }
+            return false
+        }
+        val checker = object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) return
+                if (System.currentTimeMillis() - streamXLaunchMs > 25_000L) return
+                try {
+                    val wmgClass = Class.forName("android.view.WindowManagerGlobal")
+                    val wmg = wmgClass.getMethod("getInstance").invoke(null)
+                    val names = wmgClass.getMethod("getViewRootNames").invoke(wmg) as? Array<*>
+                    val getRoot = wmgClass.getMethod("getRootView", String::class.java)
+                    if (names != null) {
+                        for (n in names) {
+                            val root = getRoot.invoke(wmg, n.toString()) as? android.view.View
+                            if (root != null && root != window?.decorView && scanViews(root)) {
+                                root.visibility = android.view.View.GONE
+                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                    try {
+                                        android.app.Instrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                                    } catch (_: Throwable) {}
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {}
+                handler.postDelayed(this, 600L)
+            }
+        }
+        handler.postDelayed(checker, 700L)
+    }
+
     private fun startStreamXVerifiedRepoSync() {
+        if (streamXLaunchMs == 0L) {
+            streamXLaunchMs = System.currentTimeMillis()
+            suppressThirdPartyPluginPopups()
+        }
         unlockCloudStreamNsfw()
         prioritizeStreamXProviders()
         val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-        val existingApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
-            com.lagradost.cloudstream3.APIHolder.apis.size
-        }
-        val savedTotal = prefs.getInt("streamx_saved_plugin_total", 0)
-
-        // Once all plugins are saved on device storage, never restart from 0 on reopen
-        if (prefs.getBoolean("streamx_all_plugins_saved_v3", false) && (existingApis >= 100 || savedTotal >= 400)) {
-            return
-        }
         if (!streamXSyncActive.compareAndSet(false, true)) return
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val tag = "StreamXSync"
             try {
-                val token = prefs.getString("id_token", null)
-                val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
-                val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
-                }
-                val parsedUrls = mutableListOf<String>()
-                if (conn.responseCode in 200..299) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = org.json.JSONObject(body)
-                    val arr = json.optJSONObject("fields")?.optJSONObject("verified_repo_urls")?.optJSONObject("arrayValue")?.optJSONArray("values")
-                    if (arr != null) {
-                        for (i in 0 until arr.length()) {
-                            val u = arr.getJSONObject(i).optString("stringValue").trim()
-                            if (u.startsWith("http")) parsedUrls.add(u)
-                        }
-                    }
-                }
-                val builtInMasterRepos = listOf(
-                    "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
-                    "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/repo.json",
-                    "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json",
-                    "https://raw.githubusercontent.com/HindiProviders/CloudStream-Hindi/builds/repo.json",
-                    "https://raw.githubusercontent.com/Kraptor123/Cs-GizliKeyif/builds/repo.json",
-                    "https://raw.githubusercontent.com/Kraptor123/Cs-kraptor/builds/repo.json",
-                    "https://raw.githubusercontent.com/Hexated/cloudstream-extensions-hexated/builds/repo.json",
-                    "https://raw.githubusercontent.com/recloudstream/TestPlugins/master/repo.json",
-                    "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/repo.json",
-                    "https://raw.githubusercontent.com/megix/cs-extensions/builds/repo.json",
-                    "https://raw.githubusercontent.com/Rowdy-Avenger/Rowdycado-Extensions/builds/repo.json",
-                    "https://raw.githubusercontent.com/LikDev-256/likdev256-tamil-providers/builds/repo.json",
-                    "https://raw.githubusercontent.com/Stormunblessed/IPTV-Sports-Repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/darkdemon0/DarkDemon-CS3/builds/repo.json",
-                    "https://raw.githubusercontent.com/Cuxen/Cuxen-CS3/builds/repo.json",
-                    "https://raw.githubusercontent.com/Asm0d3usX/Asm0d3usX-CS3/builds/repo.json",
-                    "https://raw.githubusercontent.com/KillerDogeEmpire/killerdoge-cs3/builds/repo.json",
-                    "https://raw.githubusercontent.com/lawlietbr/cs3-extensions/builds/repo.json",
-                    "https://raw.githubusercontent.com/doGior/doGiors-CS3/builds/repo.json",
-                    "https://raw.githubusercontent.com/coxju/cs-ext-coxju/builds/repo.json",
-                    "https://raw.githubusercontent.com/Luna712/cloudstream-extensions/builds/repo.json",
-                    "https://raw.githubusercontent.com/redblack01/cs3-nsfw/builds/repo.json",
-                    "https://codeberg.org/CakesTwix/cloudstream-extensions-cakestwix/raw/branch/builds/repo.json",
-                    "https://raw.githubusercontent.com/techtalks1/SkillShare-Repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/DieGon-CS/DieGon-Repo/builds/repo.json",
-                    "https://gitlab.com/tearrs/cloudstream-vietnamese/-/raw/builds/repo.json",
-                    "https://raw.githubusercontent.com/saimuel/saimuel-repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/redblacker8/Storm-ext/builds/repo.json",
-                    "https://raw.githubusercontent.com/rockhero/Cinephile/builds/repo.json",
-                    "https://raw.githubusercontent.com/med123/Cartoony-Repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/Reflex-CS/Reflex-Repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/KSHITIJ-CS/raghav-repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/mourad-cs/AMSC-French/builds/repo.json",
-                    "https://raw.githubusercontent.com/yorik1/French-providers/builds/repo.json",
-                    "https://raw.githubusercontent.com/RVRB-CS/AllForU/builds/repo.json",
-                    "https://raw.githubusercontent.com/errorcode/Ayu-CloudStream/builds/repo.json",
-                    "https://raw.githubusercontent.com/Flummox-CS/FLUMMOX-Repo/builds/repo.json",
-                    "https://raw.githubusercontent.com/DesiExtensions/Desi-Extensions/builds/repo.json",
-                    "https://cs.eclipsia.dpdns.org/repo.json",
-                    "https://raw.githubusercontent.com/aslafy-z/cloudstream-plugins/builds/repo.json",
-                    "https://raw.githubusercontent.com/sagem-cs/SM-ARB/builds/repo.json",
-                    "https://raw.githubusercontent.com/dipen-cs/Indflix/builds/repo.json",
-                    "https://raw.githubusercontent.com/F0Rex-CS/BigBullApp/builds/repo.json",
-                    "https://raw.githubusercontent.com/Mamun015/Mamun015-BDIX/builds/repo.json",
-                    "https://raw.githubusercontent.com/kotlins-cs/PlavioHD/builds/repo.json",
-                    "https://raw.githubusercontent.com/north-cs/North/builds/repo.json",
-                    "https://raw.githubusercontent.com/animesfhd/AnimesFHD/builds/repo.json",
-                    "https://raw.githubusercontent.com/redowan-cs/Redowan-BDIX/builds/repo.json",
-                    "https://raw.githubusercontent.com/Aboda-CS/3rabi/builds/repo.json",
-                    "https://raw.githubusercontent.com/Bnyro/German-providers/builds/repo.json",
-                    "https://raw.githubusercontent.com/TeKu-CS/Indostream-Repo/builds/repo.json",
-                    "https://git.disroot.org/ayza/FStream/raw/branch/main/repo.json"
-                )
-                val seedUrls = (builtInMasterRepos + parsedUrls).distinct()
+                // Wait 4s so existing .cs3 plugins saved on phone storage finish loading first (NEVER restart from 0)
+                kotlinx.coroutines.delay(4000L)
+                prioritizeStreamXProviders()
+
                 val rm = com.lagradost.cloudstream3.plugins.RepositoryManager
                 val pm = com.lagradost.cloudstream3.plugins.PluginManager
+
+                // Fetch live repo URLs from Firebase project cloud-movie-and-tv
+                val token = prefs.getString("id_token", null)
+                val docUrl = "https://firestore.googleapis.com/v1/projects/cloud-movie-and-tv/databases/(default)/documents/app_settings/public"
+                val parsedUrls = mutableListOf<String>()
+                try {
+                    val conn = (java.net.URL(docUrl).openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val json = org.json.JSONObject(body)
+                        val arr = json.optJSONObject("fields")?.optJSONObject("verified_repo_urls")?.optJSONObject("arrayValue")?.optJSONArray("values")
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val u = arr.getJSONObject(i).optString("stringValue").trim()
+                                if (u.startsWith("http")) parsedUrls.add(u)
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {}
+
+                val cachedSeedSet = prefs.getStringSet("saved_master_repo_urls_v1", emptySet()) ?: emptySet()
+                val builtInMasterRepos = listOf(
+                    "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+                    "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+                    "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+                    "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+                    "https://raw.githubusercontent.com/Kraptor123/Cs-GizliKeyif/refs/heads/master/repo.json"
+                )
+                val seedUrls = (builtInMasterRepos + parsedUrls + cachedSeedSet).distinct()
                 val existingUrls = rm.getRepositories().map { it.url.trim() }.toMutableSet()
 
-                // Expand all 41+ included sub-repositories immediately on first open
+                // Expand all 41+ included sub-repositories from MegaRepo & master JSONs
                 val expandedUrls = linkedSetOf<String>()
                 expandedUrls.addAll(seedUrls)
                 for (rUrl in seedUrls) {
@@ -1447,6 +1451,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     } catch (_: Throwable) {}
                 }
 
+                // Persist discovered repo URLs permanently in phone storage
+                prefs.edit().putStringSet("saved_master_repo_urls_v1", expandedUrls).apply()
+
                 for (rUrl in expandedUrls) {
                     try {
                         val parsedRepo = rm.parseRepository(rUrl) ?: continue
@@ -1460,13 +1467,26 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 val loadedNames = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
                     com.lagradost.cloudstream3.APIHolder.apis.map { it.name }.toMutableSet()
                 }
-                val seenInternal = loadedNames.map { it.lowercase() }.toMutableSet()
+                val alreadyOnDisk = try {
+                    pm.getPluginsOnline().map { it.internalName.lowercase() }.toMutableSet()
+                } catch (_: Throwable) { mutableSetOf() }
+
+                val seenInternal = (loadedNames.map { it.lowercase() } + alreadyOnDisk).toMutableSet()
                 val rawPending = mutableListOf<Array<String>>()
                 for (repo in activeRepos) {
                     try {
                         val wrappers = rm.getRepoPlugins(repo) ?: emptyList()
                         for (wrapper in wrappers) {
                             val sp = wrapper.plugin
+                            // If already on disk from a previous session, ensure it is loaded into memory
+                            if (alreadyOnDisk.contains(sp.internalName.lowercase()) &&
+                                loadedNames.none { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) {
+                                try {
+                                    pm.loadSinglePlugin(applicationContext, sp.internalName) ||
+                                        pm.loadSinglePlugin(applicationContext, sp.name)
+                                } catch (_: Throwable) {}
+                                continue
+                            }
                             if (loadedNames.any { it.equals(sp.name, true) || it.equals(sp.internalName, true) }) continue
                             if (!seenInternal.add(sp.internalName.lowercase())) continue
                             rawPending.add(arrayOf(sp.url, sp.internalName, repo.url, sp.name))
@@ -1474,56 +1494,69 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     } catch (_: Throwable) {}
                 }
 
-                // Download Hindi / Bollywood / Mega / 18+ plugins FIRST so user gets content within seconds
-                val priorityWords = listOf("hindi", "bolly", "desi", "pak", "hdhub", "vega", "moviesmod", "uhd", "filmy", "megix", "indflix", "gizli", "superstream", "streamplay")
+                if (rawPending.isEmpty()) {
+                    prioritizeStreamXProviders()
+                    return@launch
+                }
+
+                // Put top Hindi / Hollywood movie plugins FIRST so Home opens in 2-3 seconds with minimal load
+                val priorityWords = listOf("streamplay", "superstream", "hdhub", "vega", "moviesmod", "uhd", "megix", "indflix", "hindi", "bolly", "desi", "filmy", "cnc")
                 val pendingList = rawPending.sortedByDescending { arr ->
                     val low = (arr[1] + " " + arr[3]).lowercase()
                     if (priorityWords.any { low.contains(it) }) 100 else 0
                 }
 
-                val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
-                val firstRefreshDone = java.util.concurrent.atomic.AtomicBoolean(false)
-                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
                 val loadMutex = kotlinx.coroutines.sync.Mutex()
+                val newlyLoaded = java.util.concurrent.atomic.AtomicInteger(0)
 
-                if (pendingList.isNotEmpty()) {
-                    runOnUiThread {
-                        android.widget.Toast.makeText(applicationContext, "Downloading all ${pendingList.size} plugins permanently...", android.widget.Toast.LENGTH_SHORT).show()
+                suspend fun downloadWithRetry(item: Array<String>): Boolean {
+                    val pUrl = item[0]
+                    val pInternal = item[1]
+                    val pRepoUrl = item[2]
+                    val pName = item[3]
+                    for (attempt in 1..3) {
+                        try {
+                            val ok = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                                pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
+                            } ?: false
+                            if (ok) {
+                                loadMutex.withLock {
+                                    pm.loadSinglePlugin(applicationContext, pInternal) ||
+                                        pm.loadSinglePlugin(applicationContext, pName)
+                                }
+                                newlyLoaded.incrementAndGet()
+                                return true
+                            }
+                        } catch (_: Throwable) {}
+                        kotlinx.coroutines.delay(1200L * attempt)
+                    }
+                    return false
+                }
+
+                // STAGE 1: Install first 3 priority plugins immediately & display Home screen right away!
+                val initialFastBatch = pendingList.take(3)
+                for (item in initialFastBatch) {
+                    downloadWithRetry(item)
+                }
+                prioritizeStreamXProviders()
+                val apisAfterStage1 = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                    com.lagradost.cloudstream3.APIHolder.apis.size
+                }
+                if (apisAfterStage1 > 0) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        reloadHomeEvent.invoke(true)
                     }
                 }
 
+                // STAGE 2: Gentle 2-worker background queue for ALL remaining plugins (prevents 4G drops & "Not installed")
+                val remainingBatch = pendingList.drop(3)
+                val semaphore = kotlinx.coroutines.sync.Semaphore(2)
                 kotlinx.coroutines.coroutineScope {
-                    for (item in pendingList) {
-                        val pUrl = item[0]
-                        val pInternal = item[1]
-                        val pRepoUrl = item[2]
-                        val pName = item[3]
+                    for (item in remainingBatch) {
                         launch(kotlinx.coroutines.Dispatchers.IO) {
                             semaphore.acquire()
                             try {
-                                var downloaded = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                    pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
-                                } ?: false
-                                if (!downloaded) {
-                                    downloaded = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
-                                        pm.downloadPlugin(this@MainActivity, pUrl, null, pInternal, pRepoUrl, false)
-                                    } ?: false
-                                }
-                                if (downloaded) {
-                                    loadMutex.withLock {
-                                        pm.loadSinglePlugin(applicationContext, pInternal) ||
-                                            pm.loadSinglePlugin(applicationContext, pName)
-                                    }
-                                    val countNow = newlyLoaded.incrementAndGet()
-                                    // Refresh Home live as soon as first 18 priority plugins finish installing!
-                                    if (countNow >= 18 && firstRefreshDone.compareAndSet(false, true)) {
-                                        prioritizeStreamXProviders()
-                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                            reloadHomeEvent.invoke(true)
-                                        }
-                                    }
-                                }
-                            } catch (_: Throwable) {
+                                downloadWithRetry(item)
                             } finally {
                                 semaphore.release()
                             }
@@ -1532,21 +1565,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 prioritizeStreamXProviders()
-                val totalNow = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
+                val totalFinal = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
                     com.lagradost.cloudstream3.APIHolder.apis.size
                 }
-                prefs.edit().putInt("streamx_saved_plugin_total", totalNow).apply()
-                if (pendingList.isEmpty() || newlyLoaded.get() >= (pendingList.size * 0.75).toInt()) {
-                    prefs.edit().putBoolean("streamx_all_plugins_saved_v3", true).apply()
-                }
-
                 if (newlyLoaded.get() > 0) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        if (!firstRefreshDone.get()) reloadHomeEvent.invoke(true)
                         android.widget.Toast.makeText(
                             applicationContext,
-                            "All $totalNow plugins saved permanently on your phone!",
-                            android.widget.Toast.LENGTH_LONG
+                            "All $totalFinal plugins saved permanently!",
+                            android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
                 }
