@@ -56,7 +56,6 @@ object StreamXDockManager {
         val mode = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
             .getString("home_mode", "AUTO") ?: "AUTO"
         return when (mode) {
-            "KIDS" -> "🧒 Kids"
             "ADULT" -> "🔞 NSFW (18+)"
             else -> "⚡ Auto (All)"
         }
@@ -67,7 +66,6 @@ object StreamXDockManager {
         val isAdmin = prefs.getBoolean("is_admin", false)
         val items = mutableListOf(
             "⚡ Auto (All Movies & Dramas)",
-            "🧒 Kids Mode (Cartoons & Family)",
             "🔞 NSFW (18+ Links Only)",
             "📺 Live TV (IPTV Channels)",
             "🎵 Music, Qawwali & Naat",
@@ -82,7 +80,6 @@ object StreamXDockManager {
             .setItems(items.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> switchHomeMode(activity, "AUTO", "⚡ Auto (All Movies)")
-                    1 -> switchHomeMode(activity, "KIDS", "🧒 Kids Mode")
                     2 -> switchHomeMode(activity, "ADULT", "🔞 NSFW (18+)")
                     3 -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
                     4 -> activity.startActivity(Intent(activity, StreamXMusicActivity::class.java))
@@ -96,7 +93,6 @@ object StreamXDockManager {
     private fun switchHomeMode(activity: Activity, newMode: String, label: String) {
         activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit()
             .putString("home_mode", newMode)
-            .putBoolean("kids_mode", newMode == "KIDS")
             .putBoolean("adult_mode", newMode == "ADULT")
             .apply()
         PreferenceManager.getDefaultSharedPreferences(activity).edit()
