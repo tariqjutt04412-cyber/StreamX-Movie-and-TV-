@@ -1471,6 +1471,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         streamXPopupWatcherStarted = true
         val blockedPhrases = listOf(
             "support the repo",
+            "verify you are human",
+            "just a moment",
+            "checking your browser",
+            "cloudflare",
+            "ray id:",
+            "enable javascript and cookies",
             "keep cncverse alive",
             "keep it alive",
             "watch an ad to support",
