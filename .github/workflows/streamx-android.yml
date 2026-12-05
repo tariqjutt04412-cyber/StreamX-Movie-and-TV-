@@ -50,6 +50,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
+          make_latest: true
+          draft: false
+          prerelease: false
           name: StreamX Latest Release
           body: Direct 1-Click Install APK for StreamX Movie & TV (No ZIP required).
           files: |
