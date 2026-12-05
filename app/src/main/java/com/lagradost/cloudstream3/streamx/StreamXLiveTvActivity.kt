@@ -295,20 +295,27 @@ class StreamXLiveTvActivity : Activity() {
         isFullScreen = !isFullScreen
         val vis = if (isFullScreen) View.GONE else View.VISIBLE
         try {
-            header.visibility = vis
-            cScroll.visibility = vis
-            catScroll.visibility = vis
-            searchBox.visibility = vis
-            statusLabel.visibility = vis
-            listScroll.visibility = vis
+            val parentGroup = playerContainer.parent as? android.view.ViewGroup
+            if (parentGroup != null) {
+                for (idx in 0 until parentGroup.childCount) {
+                    val child = parentGroup.getChildAt(idx)
+                    if (child !== playerContainer) {
+                        child.visibility = vis
+                    }
+                }
+            }
         } catch (_: Throwable) {}
+
+        val topBar = (0 until playerContainer.childCount)
+            .map { playerContainer.getChildAt(it) }
+            .firstOrNull { it is LinearLayout && it.orientation == LinearLayout.HORIZONTAL }
 
         if (isFullScreen) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             playerContainer.layoutParams = LinearLayout.LayoutParams(-1, -1)
-            playerTopOverlay.visibility = View.GONE
+            topBar?.visibility = View.GONE
             playerContainer.setOnClickListener {
-                playerTopOverlay.visibility = if (playerTopOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                topBar?.visibility = if (topBar?.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             }
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = (
@@ -321,7 +328,7 @@ class StreamXLiveTvActivity : Activity() {
         } else {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             playerContainer.layoutParams = LinearLayout.LayoutParams(-1, dp(215))
-            playerTopOverlay.visibility = View.VISIBLE
+            topBar?.visibility = View.VISIBLE
             playerContainer.setOnClickListener(null)
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
