@@ -202,6 +202,14 @@ class StreamXGateActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            val dnsInitSp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            if (!dnsInitSp.getBoolean("cf_dns_default_applied_v2", false)) {
+                val defSp = getSharedPreferences("${packageName}_preferences", android.content.Context.MODE_PRIVATE)
+                defSp.edit().putInt(getString(com.lagradost.cloudstream3.R.string.dns_key), 2).apply()
+                dnsInitSp.edit().putBoolean("cf_dns_default_applied_v2", true).apply()
+            }
+        } catch (_: Throwable) {}
         StreamXDockManager.init(application)
         val sp = getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         if (!sp.contains("home_mode")) sp.edit().putString("home_mode", "AUTO").apply()
@@ -779,7 +787,16 @@ class StreamXGateActivity : Activity() {
                             if (dl.endsWith(".apk")) { apkLink = dl; break }
                         }
                     }
-                    if (tag > currentCode && apkLink.startsWith("http")) {
+                    val releaseUpdatedAt = obj.optString("updated_at").ifEmpty { obj.optString("published_at") }
+                    val installedIsoUtc = try {
+                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                            timeZone = java.util.TimeZone.getTimeZone("UTC")
+                        }
+                        sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
+                    } catch (_: Throwable) { "" }
+                    val hasNewerRelease = (tag > currentCode) ||
+                        (releaseUpdatedAt.isNotEmpty() && installedIsoUtc.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
+                    if (hasNewerRelease && apkLink.startsWith("http")) {
                         runOnUiThread {
                             android.app.AlertDialog.Builder(this)
                                 .setTitle("🚀 StreamX Auto-Update (v$tag)")

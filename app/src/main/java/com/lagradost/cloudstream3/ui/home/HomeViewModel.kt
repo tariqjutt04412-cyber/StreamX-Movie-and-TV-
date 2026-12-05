@@ -440,7 +440,7 @@ class HomeViewModel : ViewModel() {
 
         if (!canRunStreamxAggregation && repo?.hasMainPage != true) {
             _page.postValue(Resource.Success(emptyMap()))
-            _preview.postValue(Resource.Failure(false, "No homepage"))
+            _preview.postValue(Resource.Success(emptyList()))
             return@ioSafe
         }
 
@@ -638,13 +638,8 @@ class HomeViewModel : ViewModel() {
                         }
                     }
                     if (previewResponses.isEmpty()) {
-                        _preview.postValue(
-                            Resource.Failure(
-                                false,
-                                "No homepage responses"
-                            )
-                        )
-                    } else {
+                            _preview.postValue(Resource.Success(emptyList()))
+                        } else {
                         _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                     }
                     android.util.Log.d("StreamXHome", "Aggregation complete: mode=$streamxMode finalSections=${expandable.size}")
@@ -661,7 +656,16 @@ class HomeViewModel : ViewModel() {
                             }
                             adultOnlyMap.ifEmpty { expandable.toMap() }
                         } else {
-                            expandable.toMap()
+                            val validMap = expandable.filter { it.value.list.list.isNotEmpty() }
+                            val hindiRx = Regex("""(?i)(hindi|urdu|dual\s*audio|multi\s*audio|multi\s*lang|dubbed|bollywood|desi|pak|moviebox|vegamovies|hdhub|moviesmod)""")
+                            val hindiFirst = validMap.filter { entry ->
+                                val hpList = entry.value.list
+                                hindiRx.containsMatchIn(entry.key) ||
+                                    hindiRx.containsMatchIn(hpList.name) ||
+                                    hpList.list.any { hindiRx.containsMatchIn(it.name) }
+                            }
+                            val remaining = validMap.filterKeys { it !in hindiFirst.keys }
+                            (hindiFirst + remaining).ifEmpty { expandable.toMap() }
                         }
                         _page.postValue(Resource.Success(finalExpandable))
                 } catch (e: Exception) {

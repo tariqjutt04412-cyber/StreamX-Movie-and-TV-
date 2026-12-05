@@ -155,7 +155,11 @@ class SearchViewModel : ViewModel() {
                 current.hasNext = false
             }
 
-            _searchResponse.postValue(Resource.Success(bundleSearch(expandableSearches)))
+            val hindiSearchRx = Regex("""(?i)(hindi|urdu|dual\s*audio|multi\s*audio|multi\s*lang|dubbed|bollywood|desi|pak|moviebox|vegamovies|hdhub|moviesmod)""")
+                    val topSearches = expandableSearches.filter { hindiSearchRx.containsMatchIn(it.key) }
+                    val restSearches = expandableSearches.filterKeys { it !in topSearches.keys }
+                    val orderedSearches = (topSearches + restSearches).toMutableMap()
+                    _searchResponse.postValue(Resource.Success(bundleSearch(orderedSearches)))
             _currentSearch.postValue(expandableSearches)
         }
 
