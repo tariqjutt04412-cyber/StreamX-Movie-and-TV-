@@ -293,7 +293,7 @@ class StreamXAdminActivity : Activity() {
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Delete Customer?")
                             .setMessage("Remove $uname ($email) permanently?")
-                            .setPositiveButton("Delete") { _, _, _ ->
+                            .setPositiveButton("Delete") { _, _ ->
                                 fsRequest("DELETE", "users/$uid", null, token) { _, _, _ ->
                                     fsRequest("DELETE", "subscriptions/$uid", null, token) { _, _, _ ->
                                         toast("🗑️ Customer Deleted")

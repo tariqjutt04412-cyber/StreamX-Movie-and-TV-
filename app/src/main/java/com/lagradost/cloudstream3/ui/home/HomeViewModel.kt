@@ -648,19 +648,20 @@ class HomeViewModel : ViewModel() {
                         _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                     }
                     android.util.Log.d("StreamXHome", "Aggregation complete: mode=$streamxMode finalSections=${expandable.size}")
-                
-                        val finalExpandable = if (streamxMode == "ADULT") {
+                        val finalExpandable: Map<String, ExpandableHomepageList> = if (streamxMode == "ADULT") {
                             val adultRx = Regex("""(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral|hot|desire)""")
-                            val adultOnlyRows = expandable.filter { eh ->
-                                adultRx.containsMatchIn(eh.list.name) ||
-                                    eh.list.list.any { itm ->
+                            val adultOnlyMap = expandable.filter { entry ->
+                                val hpList = entry.value.list
+                                adultRx.containsMatchIn(entry.key) ||
+                                    adultRx.containsMatchIn(hpList.name) ||
+                                    hpList.list.any { itm ->
                                         itm.type == com.lagradost.cloudstream3.TvType.NSFW ||
                                             adultRx.containsMatchIn(itm.name)
                                     }
                             }
-                            adultOnlyRows.ifEmpty { expandable }
+                            adultOnlyMap.ifEmpty { expandable.toMap() }
                         } else {
-                            expandable
+                            expandable.toMap()
                         }
                         _page.postValue(Resource.Success(finalExpandable))
                 } catch (e: Exception) {

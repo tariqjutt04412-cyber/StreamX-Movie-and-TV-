@@ -695,6 +695,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             )
             homeMasterRecycler.setRecycledViewPool(ParentItemAdapter.sharedPool)
             homeMasterRecycler.adapter = homeMasterAdapter
+        homeMasterRecycler.setItemViewCacheSize(16)
+        homeMasterRecycler.itemAnimator = null
         try {
             if (homeMasterRecycler.getTag(0x5354524D) == null) {
                 homeMasterRecycler.setTag(0x5354524D, true)
