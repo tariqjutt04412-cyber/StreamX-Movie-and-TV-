@@ -194,7 +194,7 @@ class StreamXAdminActivity : Activity() {
         listContainer.removeAllViews()
         listContainer.addView(infoText("Loading customers..."))
         withToken { token ->
-            fsRequest("GET", "users?pageSize=200", null, token) { res, _ ->
+            fsRequest("GET", "users?pageSize=200", null, token) { res, _, _ ->
                 listContainer.removeAllViews()
                 val docs = res?.optJSONArray("documents")
                 if (docs == null || docs.length() == 0) {
@@ -243,7 +243,7 @@ class StreamXAdminActivity : Activity() {
                             .put("pendingDays", intVal(dVal))
                             .put("pendingPrice", intVal(pVal))
                         )
-                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=activationCode&updateMask.fieldPaths=pendingDays&updateMask.fieldPaths=pendingPrice", body.toString(), token) { ok, _ ->
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=activationCode&updateMask.fieldPaths=pendingDays&updateMask.fieldPaths=pendingPrice", body.toString(), token) { ok, _, _ ->
                             if (ok != null) toast("✅ Code $cVal ($dVal Days / Rs.$pVal) Saved!")
                             else toast("Failed to save code")
                         }
