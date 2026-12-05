@@ -792,7 +792,7 @@ class StreamXGateActivity : Activity() {
                         val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
                             timeZone = java.util.TimeZone.getTimeZone("UTC")
                         }
-                        sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
+                        sdf.format(java.util.Date(packageManager.getPackageInfo(packageName, 0).lastUpdateTime + 120_000L))
                     } catch (_: Throwable) { "" }
                     val hasNewerRelease = (tag > currentCode) ||
                         (releaseUpdatedAt.isNotEmpty() && installedIsoUtc.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)

@@ -440,7 +440,7 @@ class HomeViewModel : ViewModel() {
 
         if (!canRunStreamxAggregation && repo?.hasMainPage != true) {
             _page.postValue(Resource.Success(emptyMap()))
-            _preview.postValue(Resource.Success(emptyList()))
+            _preview.postValue(Resource.Success(Pair(false, emptyList())))
             return@ioSafe
         }
 
@@ -638,7 +638,7 @@ class HomeViewModel : ViewModel() {
                         }
                     }
                     if (previewResponses.isEmpty()) {
-                            _preview.postValue(Resource.Success(emptyList()))
+                            _preview.postValue(Resource.Success(Pair(false, emptyList())))
                         } else {
                         _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                     }
