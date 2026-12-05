@@ -636,13 +636,13 @@ class StreamXGateActivity : Activity() {
                             toast("❌ غلط کوڈ! واٹس ایپ پر ایڈمن سے درست کوڈ حاصل کریں۔")
                             return@fsGet
                         }
-                        val pkgDays = (if (uDoc != null) intField(uDoc, "pendingDays", 0L) else 0L).let {
+                        val pkgDays = (if (uDoc != null) getLongField(uDoc, "pendingDays", 0L) else 0L).let {
                             if (it > 0L) it.toInt() else durationDays
                         }
-                        val pkgPrice = (if (uDoc != null) intField(uDoc, "pendingPrice", 0L) else 0L).let {
+                        val pkgPrice = (if (uDoc != null) getLongField(uDoc, "pendingPrice", 0L) else 0L).let {
                             if (it > 0L) it else monthlyPrice
                         }
-                        val unameVal = if (uDoc != null) getStringField(uDoc, "username").ifBlank { emailStr } else emailStr
+                        val unameVal = if (uDoc != null) (getStringField(uDoc, "username") ?: "").ifBlank { emailStr } else emailStr
 
                         val uFields = JSONObject()
                             .put("accountStatus", strVal("active"))
@@ -652,10 +652,10 @@ class StreamXGateActivity : Activity() {
 
                         val sFields = JSONObject()
                             .put("status", strVal("active"))
-                            .put("expiresAt", futureIsoDate(pkgDays))
+                            .put("expiresAt", JSONObject().put("timestampValue", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(System.currentTimeMillis() + pkgDays.toLong() * 86400_000L))))
                             .put("deviceId", strVal(devId))
-                            .put("days", intVal(pkgDays.toLong()))
-                            .put("amountPkr", intVal(pkgPrice))
+                            .put("days", JSONObject().put("integerValue", pkgDays.toString()))
+                            .put("amountPkr", JSONObject().put("integerValue", pkgPrice.toString()))
                             .put("activationCode", strVal(""))
                         fsPatch("subscriptions/$uidStr", sFields, tk) { okSub, _ ->
                             if (okSub) {
@@ -663,8 +663,8 @@ class StreamXGateActivity : Activity() {
                                     .put("userId", strVal(uidStr))
                                     .put("username", strVal(unameVal))
                                     .put("email", strVal(emailStr))
-                                    .put("amountPkr", intVal(pkgPrice))
-                                    .put("days", intVal(pkgDays.toLong()))
+                                    .put("amountPkr", JSONObject().put("integerValue", pkgPrice.toString()))
+                                    .put("days", JSONObject().put("integerValue", pkgDays.toString()))
                                     .put("method", strVal("WhatsApp Code ($entered)"))
                                     .put("reference", strVal(entered))
                                     .put("deviceId", strVal(devId))
