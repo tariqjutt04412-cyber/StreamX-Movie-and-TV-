@@ -26,8 +26,8 @@ class StreamXUserDashboardActivity : Activity() {
     private val cardBg = Color.rgb(22, 33, 58)
     private val borderCol = Color.rgb(59, 82, 128)
     private val redBtn = Color.rgb(225, 29, 72)
-    private val blueBtn = Color.rgb(37, 99, 235)
-    private val goldCol = Color.rgb(250, 204, 21)
+    private val blueBtn = Color.rgb(34, 34, 40)
+    private val goldCol = Color.WHITE
 
     private lateinit var body: LinearLayout
 

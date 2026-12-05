@@ -43,13 +43,13 @@ import kotlin.concurrent.thread
 
 class StreamXGateActivity : Activity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val bg = Color.rgb(7, 11, 20)
-    private val cardBg = Color.rgb(17, 25, 42)
+    private val bg = Color.rgb(5, 5, 7)
+    private val cardBg = Color.rgb(16, 16, 19)
     private val inputBg = Color.rgb(13, 19, 34)
-    private val borderCol = Color.rgb(44, 62, 95)
-    private val accentPrimary = Color.rgb(229, 9, 20)
-    private val accentSecondary = Color.rgb(37, 99, 235)
-    private val goldCol = Color.rgb(250, 204, 21)
+    private val borderCol = Color.argb(125, 255, 255, 255)
+    private val accentPrimary = Color.rgb(34, 34, 40)
+    private val accentSecondary = Color.rgb(22, 22, 26)
+    private val goldCol = Color.WHITE
 
     private var username = ""
     private var paymentNumber = "Admin payment details are not configured yet"
@@ -374,10 +374,11 @@ class StreamXGateActivity : Activity() {
     }
 
     private fun roundBox(fillColor: Int, strokeColor: Int, radiusDp: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(fillColor)
-            setStroke(dp(1), strokeColor)
+        val topC = if (fillColor == Color.BLACK) Color.rgb(18, 18, 22) else Color.rgb(36, 36, 42)
+        val botC = Color.rgb(8, 8, 10)
+        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topC, botC)).apply {
             cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), Color.argb(135, 255, 255, 255))
         }
     }
 
@@ -396,7 +397,7 @@ class StreamXGateActivity : Activity() {
         val badge = TextView(this).apply {
             text = "  ★  4K MOVIES  •  DRAMAS  •  LIVE TV  ★  "
             textSize = 11f
-            setTextColor(goldCol)
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             background = roundBox(Color.rgb(28, 22, 12), Color.rgb(120, 90, 20), 20)
@@ -417,7 +418,7 @@ class StreamXGateActivity : Activity() {
             text = "ULTRA HD CINEMA & STREAMING HUB"
             textSize = 11f
             letterSpacing = 0.12f
-            setTextColor(accentPrimary)
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(18))
@@ -553,7 +554,18 @@ class StreamXGateActivity : Activity() {
                     return@fsGet
                 }
 
-                val isTariqUser = username.equals("TARIQ", ignoreCase = true)
+                val currentDeviceId = try {
+                android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unknown_dev"
+            } catch (_: Throwable) { "unknown_dev" }
+            val lockedDeviceId = getStringField(profile, "deviceId")
+            if (!isHardcodedAdmin && !role.equals("admin", ignoreCase = true) && !username.equals("TARIQ", ignoreCase = true)) {
+                if (lockedDeviceId.isNotBlank() && lockedDeviceId != currentDeviceId) {
+                    auth.signOut()
+                    showAuth("⛔ یہ آئی ڈی پہلے سے کسی دوسرے موبائل پر رجسٹرڈ ہے۔ ایک آئی ڈی صرف ایک فون پر چل سکتی ہے۔")
+                    return@fsGet
+                }
+            }
+            val isTariqUser = username.equals("TARIQ", ignoreCase = true)
                 if (role.equals("admin", ignoreCase = true) || isHardcodedAdmin || isTariqUser) {
                     getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit().putBoolean("is_admin", true).apply()
                     val adminBox = base("Super Admin Access ($username)", "Choose your destination:")
@@ -561,7 +573,7 @@ class StreamXGateActivity : Activity() {
                     adminBox.addView(button("📺  Live TV / IPTV (All Countries)", accentSecondary) {
                         startActivity(Intent(this, StreamXLiveTvActivity::class.java))
                     }, matchWrap())
-                    adminBox.addView(button("👑  Super Admin Control Panel", Color.rgb(22, 163, 74)) {
+                    adminBox.addView(button("👑  Super Admin Control Panel", Color.rgb(36, 36, 42)) {
                         startActivity(Intent(this, StreamXAdminActivity::class.java))
                     }, matchWrap())
                     adminBox.addView(button("👤  My Dashboard & Kids/18+ PIN", cardBg) {
@@ -592,14 +604,93 @@ class StreamXGateActivity : Activity() {
         }
     }
 
-    private fun showPaymentRequired(message: String = "Activate VIP membership to unlock unlimited movies, dramas & Live TV.") {
-        val c = base("VIP Pass Required", message)
-        c.addView(label("PKR $monthlyPrice  /  $durationDays Days", 21f, goldCol), matchWrap())
-        c.addView(label("Send payment to Admin account:", 14f, Color.LTGRAY), matchWrap())
-        val payNumView = label(paymentNumber.ifBlank { "Loading Admin Easypaisa..." }, 18f, Color.WHITE)
+    private fun showPaymentRequired(message: String = "Activate VIP membership to unlock StreamX.") {
+        val u = auth.currentUser
+        val uidStr = u?.uid ?: ""
+        val emailStr = u?.email ?: ""
+        val devId = try {
+            android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unknown_dev"
+        } catch (_: Throwable) { "unknown_dev" }
+
+        val c = base("VIP Access & Activation", message)
+
+        c.addView(label("🔑 Enter Activation Code (ایڈمن کا بھیجا ہوا کوڈ درج کریں):", 14.5f, Color.WHITE).apply {
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        val codeBox = field("Enter Activation Code", false)
+        c.addView(codeBox)
+        c.addView(button("✅ Verify Code & Register This Phone", accentPrimary) {
+            val entered = codeBox.text.toString().trim().uppercase()
+            if (entered.isBlank()) {
+                toast("پہلے ایڈمن کا بھیجا ہوا کوڈ درج کریں!")
+                return@button
+            }
+            if (uidStr.isBlank()) return@button showAuth()
+            withIdToken { tk ->
+                fsGet("users/$uidStr", tk) { uDoc, _, _ ->
+                    fsGet("subscriptions/$uidStr", tk) { sDoc, _, _ ->
+                        val expectedUserCode = if (uDoc != null) getStringField(uDoc, "activationCode") else ""
+                        val expectedSubCode = if (sDoc != null) getStringField(sDoc, "activationCode") else ""
+                        val expectedCode = expectedUserCode.ifBlank { expectedSubCode }.trim().uppercase()
+                        if (expectedCode.isBlank() || entered != expectedCode) {
+                            toast("❌ غلط کوڈ! واٹس ایپ پر ایڈمن سے درست کوڈ حاصل کریں۔")
+                            return@fsGet
+                        }
+                        val pkgDays = (if (uDoc != null) intField(uDoc, "pendingDays", 0L) else 0L).let {
+                            if (it > 0L) it.toInt() else durationDays
+                        }
+                        val pkgPrice = (if (uDoc != null) intField(uDoc, "pendingPrice", 0L) else 0L).let {
+                            if (it > 0L) it else monthlyPrice
+                        }
+                        val unameVal = if (uDoc != null) getStringField(uDoc, "username").ifBlank { emailStr } else emailStr
+
+                        val uFields = JSONObject()
+                            .put("accountStatus", strVal("active"))
+                            .put("deviceId", strVal(devId))
+                            .put("activationCode", strVal(""))
+                        fsPatch("users/$uidStr?updateMask.fieldPaths=accountStatus&updateMask.fieldPaths=deviceId&updateMask.fieldPaths=activationCode", uFields, tk) { _, _ -> }
+
+                        val sFields = JSONObject()
+                            .put("status", strVal("active"))
+                            .put("expiresAt", futureIsoDate(pkgDays))
+                            .put("deviceId", strVal(devId))
+                            .put("days", intVal(pkgDays.toLong()))
+                            .put("amountPkr", intVal(pkgPrice))
+                            .put("activationCode", strVal(""))
+                        fsPatch("subscriptions/$uidStr", sFields, tk) { okSub, _ ->
+                            if (okSub) {
+                                val payFields = JSONObject()
+                                    .put("userId", strVal(uidStr))
+                                    .put("username", strVal(unameVal))
+                                    .put("email", strVal(emailStr))
+                                    .put("amountPkr", intVal(pkgPrice))
+                                    .put("days", intVal(pkgDays.toLong()))
+                                    .put("method", strVal("WhatsApp Code ($entered)"))
+                                    .put("reference", strVal(entered))
+                                    .put("deviceId", strVal(devId))
+                                    .put("status", strVal("approved"))
+                                    .put("createdAt", nowVal())
+                                val autoPayId = "${uidStr}_${System.currentTimeMillis()}"
+                                fsPatch("payments/$autoPayId", payFields, tk) { _, _ -> }
+                                toast("✅ موبائل رجسٹر اور $pkgDays دن کا پلان ایکٹیویٹ ہو گیا!")
+                                openCloudStream()
+                            } else {
+                                toast("نیٹ ورک مسئلہ، دوبارہ کوشش کریں۔")
+                            }
+                        }
+                    }
+                }
+            }
+        }, matchWrap())
+
+        val planLabel = label("Plan: PKR $monthlyPrice / $durationDays Days", 17f, Color.WHITE)
+        c.addView(planLabel)
+        c.addView(label("Your User ID: $uidStr", 12.5f, Color.LTGRAY))
+        val payNumView = label(paymentNumber.ifBlank { "Loading Admin Account..." }, 15f, Color.WHITE)
         c.addView(payNumView, matchWrap())
-        val waNumView = label("Admin WhatsApp: ${whatsappNumber.ifBlank { "Loading..." }}", 13f, goldCol)
+        val waNumView = label("Admin WhatsApp: ${whatsappNumber.ifBlank { "Loading..." }}", 14f, Color.LTGRAY)
         c.addView(waNumView, matchWrap())
+
         withIdToken { tk ->
             fsGet("app_settings/public", tk) { freshCfg, _, _ ->
                 if (freshCfg != null) {
@@ -607,49 +698,31 @@ class StreamXGateActivity : Activity() {
                     whatsappNumber = getStringField(freshCfg, "whatsappNumber") ?: whatsappNumber
                     monthlyPrice = getIntField(freshCfg, "monthlyPricePkr", monthlyPrice)
                     durationDays = getIntField(freshCfg, "subscriptionDays", durationDays)
+                    planLabel.text = "Plan: PKR $monthlyPrice / $durationDays Days"
                     payNumView.text = paymentNumber
                     waNumView.text = "Admin WhatsApp: $whatsappNumber"
                 }
             }
         }
-        val method = field("Payment method (Easypaisa / JazzCash)", false)
-        val reference = field("Transaction ID / Reference", false)
-        c.addView(method, matchWrap())
-        c.addView(reference, matchWrap())
-        c.addView(button("Submit Payment Reference", accentPrimary) {
-            val r = reference.text.toString().trim()
-            val m = method.text.toString().trim()
-            val uid = auth.currentUser?.uid ?: return@button showAuth()
-            if (r.isBlank() || m.isBlank()) toast("Enter payment method and transaction reference")
-            else {
-                val fields = JSONObject()
-                    .put("userId", strVal(uid))
-                    .put("username", strVal(username))
-                    .put("amountPkr", intVal(monthlyPrice.toLong()))
-                    .put("method", strVal(m))
-                    .put("reference", strVal(r))
-                    .put("status", strVal("pending"))
-                    .put("createdAt", nowVal())
-                val payId = "${uid}_${System.currentTimeMillis()}"
-                withIdToken { token ->
-                    fsPatch("payments/$payId", fields, token) { ok, err ->
-                        if (ok) toast("Request sent! Wait for admin approval.")
-                        else toast("Could not submit: ${err ?: "Error"}")
-                    }
+
+        c.addView(button("📲 Send User ID & Payment on WhatsApp", accentPrimary) {
+            if (whatsappNumber.isBlank()) {
+                toast("Admin WhatsApp number is not configured yet.")
+            } else {
+                val digits = whatsappNumber.filter { it.isDigit() }
+                val waIntl = if (digits.startsWith("0")) "92" + digits.substring(1) else digits
+                val msg = "Assalam-o-Alaikum Admin! Mujhe StreamX VIP chahiye.\nUser ID: $uidStr\nEmail: $emailStr\nPlan: PKR $monthlyPrice ($durationDays Days)\nMain payment screenshot bhej raha hoon, mujhe Activation Code send kar dein."
+                try {
+                    val uri = android.net.Uri.parse("https://wa.me/$waIntl?text=" + android.net.Uri.encode(msg))
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: Throwable) {
+                    toast("WhatsApp app not found.")
                 }
             }
         }, matchWrap())
-        c.addView(button("Send Screenshot on WhatsApp", accentSecondary) {
-            if (whatsappNumber.isBlank()) toast("Admin WhatsApp number is not configured yet")
-            else {
-                val digits = whatsappNumber.filter { it.isDigit() }
-                val text = Uri.encode("StreamX VIP Proof\nUsername: $username\nEmail: ${auth.currentUser?.email ?: ""}\nAmount: PKR $monthlyPrice\nPlease activate my account.")
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits?text=$text"))) }
-                catch (_: Exception) { toast("WhatsApp could not be opened") }
-            }
-        }, matchWrap())
-        c.addView(button("Refresh VIP Status", cardBg) { checkAccess() }, matchWrap())
-        c.addView(button("Sign Out", cardBg) { auth.signOut(); showAuth() }, matchWrap())
+
+        c.addView(button("🔄 Refresh Status", accentSecondary) { checkAccess() }, matchWrap())
+        c.addView(button("Sign Out", accentSecondary) { auth.signOut(); showAuth() }, matchWrap())
     }
 
     private fun downloadAndInstallApk(apkUrl: String) {

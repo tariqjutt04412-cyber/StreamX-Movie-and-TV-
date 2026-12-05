@@ -31,10 +31,10 @@ class StreamXAdminActivity : Activity() {
     private val cardBg = Color.rgb(22, 33, 58)
     private val inputBg = Color.rgb(13, 19, 34)
     private val borderCol = Color.rgb(59, 82, 128)
-    private val redBtn = Color.rgb(229, 9, 20)
-    private val blueBtn = Color.rgb(37, 99, 235)
-    private val greenBtn = Color.rgb(22, 163, 74)
-    private val goldCol = Color.rgb(250, 204, 21)
+    private val redBtn = Color.rgb(34, 34, 40)
+    private val blueBtn = Color.rgb(34, 34, 40)
+    private val greenBtn = Color.rgb(36, 36, 42)
+    private val goldCol = Color.WHITE
 
     private lateinit var listContainer: LinearLayout
 
@@ -192,29 +192,120 @@ class StreamXAdminActivity : Activity() {
 
     private fun loadUsersTab() {
         listContainer.removeAllViews()
-        listContainer.addView(infoText("Loading users..."))
+        listContainer.addView(infoText("Loading customers..."))
         withToken { token ->
-            fsRequest("GET", "users?pageSize=200", null, token) { res, _, _ ->
+            fsRequest("GET", "users?pageSize=200", null, token) { res, _ ->
                 listContainer.removeAllViews()
-                val docs = res?.optJSONArray("documents") ?: return@fsRequest
+                val docs = res?.optJSONArray("documents")
+                if (docs == null || docs.length() == 0) {
+                    listContainer.addView(infoText("No customers registered yet."))
+                    return@fsRequest
+                }
                 for (i in 0 until docs.length()) {
                     val doc = docs.getJSONObject(i)
-                    val uid = doc.optString("name").substringAfterLast("/")
-                    val uname = strField(doc, "username").ifBlank { "User" }
+                    val fullName = doc.optString("name", "")
+                    val uid = fullName.substringAfterLast("/")
+                    if (uid.isBlank()) continue
+                    val uname = strField(doc, "username").ifBlank { uid }
                     val email = strField(doc, "email")
                     val status = strField(doc, "accountStatus").ifBlank { "pending" }
                     val role = strField(doc, "role").ifBlank { "customer" }
+                    val devId = strField(doc, "deviceId").ifBlank { "Not Locked Yet" }
+                    val curCode = strField(doc, "activationCode").ifBlank {
+                        "SX" + (1000..9999).random().toString()
+                    }
+                    val curDays = intField(doc, "pendingDays", 30L).toString()
+                    val curPrice = intField(doc, "pendingPrice", 100L).toString()
 
                     val card = cardBox()
-                    card.addView(boldText("$uname  [$role]", Color.WHITE, 15f))
-                    card.addView(subText("Email: $email"))
-                    card.addView(subText("Status: ${status.uppercase()}", if (status == "active") Color.rgb(74, 222, 128) else goldCol))
+                    card.addView(boldText("$uname (${role.uppercase()})", Color.WHITE, 15.5f))
+                    card.addView(subText("Email: $email | Status: ${status.uppercase()}", Color.LTGRAY))
+                    card.addView(subText("UID: $uid", Color.LTGRAY))
+                    card.addView(subText("Device Lock: $devId", Color.WHITE))
 
-                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
-                    row.addView(pillBtn("✅ Activate VIP (30d)", greenBtn) { activateUserVip(uid, 30, token) })
-                    row.addView(pillBtn("🚫 Block", redBtn) { blockUser(uid, token) })
+                    val daysIn = editBox("Days (e.g. 30)", curDays)
+                    val priceIn = editBox("Price PKR (e.g. 100)", curPrice)
+                    val codeIn = editBox("Activation Code", curCode)
+                    card.addView(daysIn, matchWrap())
+                    card.addView(priceIn, matchWrap())
+                    card.addView(codeIn, matchWrap())
+
+                    val darkBtn = Color.rgb(34, 34, 40)
+                    val blackBtn = Color.rgb(18, 18, 22)
+
+                    card.addView(fullBtn("✓ Save Package & Activation Code", darkBtn) {
+                        val dVal = daysIn.text.toString().trim().toLongOrNull() ?: 30L
+                        val pVal = priceIn.text.toString().trim().toLongOrNull() ?: 100L
+                        val cVal = codeIn.text.toString().trim().uppercase().ifBlank { "SX" + (1000..9999).random() }
+                        codeIn.setText(cVal)
+                        val body = JSONObject().put("fields", JSONObject()
+                            .put("activationCode", strVal(cVal))
+                            .put("pendingDays", intVal(dVal))
+                            .put("pendingPrice", intVal(pVal))
+                        )
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=activationCode&updateMask.fieldPaths=pendingDays&updateMask.fieldPaths=pendingPrice", body.toString(), token) { ok, _ ->
+                            if (ok != null) toast("✅ Code $cVal ($dVal Days / Rs.$pVal) Saved!")
+                            else toast("Failed to save code")
+                        }
+                    }, matchWrap())
+
+                    card.addView(fullBtn("📲 Send Code to User on WhatsApp", darkBtn) {
+                        val dVal = daysIn.text.toString().trim().ifBlank { "30" }
+                        val pVal = priceIn.text.toString().trim().ifBlank { "100" }
+                        val cVal = codeIn.text.toString().trim().uppercase()
+                        val shareTxt = "StreamX VIP Activation Code: $cVal\nPackage: $dVal Days (PKR $pVal)\nApp open kar ke upar 'Enter Activation Code' box mein yeh code lagayein. Yeh ID sirf aap ke ek mobile par lock hogi."
+                        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            setPackage("com.whatsapp")
+                            putExtra(android.content.Intent.EXTRA_TEXT, shareTxt)
+                        }
+                        try {
+                            startActivity(sendIntent)
+                        } catch (_: Throwable) {
+                            startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareTxt)
+                            }, "Send Code"))
+                        }
+                    }, matchWrap())
+
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = matchWrap()
+                    }
+                    val toggleLabel = if (status == "blocked") "✅ Unblock" else "🚫 Block"
+                    row.addView(pillBtn(toggleLabel, blackBtn) {
+                        val nextStatus = if (status == "blocked") "active" else "blocked"
+                        val b = JSONObject().put("fields", JSONObject().put("accountStatus", strVal(nextStatus)))
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=accountStatus", b.toString(), token) { _, _ ->
+                            toast("User status: $nextStatus")
+                            loadUsersTab()
+                        }
+                    })
+                    row.addView(pillBtn("🔓 Reset Device", darkBtn) {
+                        val b = JSONObject().put("fields", JSONObject().put("deviceId", strVal("")))
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=deviceId", b.toString(), token) { _, _ ->
+                            toast("🔓 Device Lock Reset! User can login on new phone.")
+                            loadUsersTab()
+                        }
+                    })
+                    row.addView(pillBtn("🗑️ Delete", blackBtn) {
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Delete Customer?")
+                            .setMessage("Remove $uname ($email) permanently?")
+                            .setPositiveButton("Delete") { _, _ ->
+                                fsRequest("DELETE", "users/$uid", null, token) { _, _ ->
+                                    fsRequest("DELETE", "subscriptions/$uid", null, token) { _, _ ->
+                                        toast("🗑️ Customer Deleted")
+                                        loadUsersTab()
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    })
                     card.addView(row)
-                    listContainer.addView(card, matchWrap())
+                    listContainer.addView(card)
                 }
             }
         }

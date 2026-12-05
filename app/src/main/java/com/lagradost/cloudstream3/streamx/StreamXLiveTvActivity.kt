@@ -41,14 +41,14 @@ data class LiveChannel(
 
 class StreamXLiveTvActivity : Activity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val bg = Color.rgb(7, 11, 20)
-    private val cardBg = Color.rgb(17, 25, 42)
+    private val bg = Color.rgb(5, 5, 7)
+    private val cardBg = Color.rgb(16, 16, 19)
     private val inputBg = Color.rgb(13, 19, 34)
     private val borderCol = Color.rgb(44, 62, 95)
-    private val redAccent = Color.rgb(229, 9, 20)
-    private val blueAccent = Color.rgb(37, 99, 235)
-    private val greenAccent = Color.rgb(22, 163, 74)
-    private val goldCol = Color.rgb(250, 204, 21)
+    private val redAccent = Color.rgb(34, 34, 40)
+    private val blueAccent = Color.rgb(34, 34, 40)
+    private val greenAccent = Color.rgb(36, 36, 42)
+    private val goldCol = Color.WHITE
 
     private val baseCountries = linkedMapOf(
         "Pakistan" to "🇵🇰 Pakistan",
@@ -293,12 +293,38 @@ class StreamXLiveTvActivity : Activity() {
 
     private fun toggleFullscreen() {
         isFullScreen = !isFullScreen
+        val vis = if (isFullScreen) View.GONE else View.VISIBLE
+        try {
+            header.visibility = vis
+            cScroll.visibility = vis
+            catScroll.visibility = vis
+            searchBox.visibility = vis
+            statusLabel.visibility = vis
+            listScroll.visibility = vis
+        } catch (_: Throwable) {}
+
         if (isFullScreen) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             playerContainer.layoutParams = LinearLayout.LayoutParams(-1, -1)
+            playerTopOverlay.visibility = View.GONE
+            playerContainer.setOnClickListener {
+                playerTopOverlay.visibility = if (playerTopOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
         } else {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            playerContainer.layoutParams = LinearLayout.LayoutParams(-1, dp(215)).apply { bottomMargin = dp(10) }
+            playerContainer.layoutParams = LinearLayout.LayoutParams(-1, dp(215))
+            playerTopOverlay.visibility = View.VISIBLE
+            playerContainer.setOnClickListener(null)
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
         }
     }
 
