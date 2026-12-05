@@ -557,7 +557,7 @@ class StreamXGateActivity : Activity() {
                 val currentDeviceId = try {
                 android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unknown_dev"
             } catch (_: Throwable) { "unknown_dev" }
-            val lockedDeviceId = getStringField(profile, "deviceId")
+            val lockedDeviceId = getStringField(profile, "deviceId") ?: ""
             if (!isHardcodedAdmin && !role.equals("admin", ignoreCase = true) && !username.equals("TARIQ", ignoreCase = true)) {
                 if (lockedDeviceId.isNotBlank() && lockedDeviceId != currentDeviceId) {
                     auth.signOut()
@@ -629,8 +629,8 @@ class StreamXGateActivity : Activity() {
             withIdToken { tk ->
                 fsGet("users/$uidStr", tk) { uDoc, _, _ ->
                     fsGet("subscriptions/$uidStr", tk) { sDoc, _, _ ->
-                        val expectedUserCode = if (uDoc != null) getStringField(uDoc, "activationCode") else ""
-                        val expectedSubCode = if (sDoc != null) getStringField(sDoc, "activationCode") else ""
+                        val expectedUserCode = (if (uDoc != null) getStringField(uDoc, "activationCode") else null) ?: ""
+                        val expectedSubCode = (if (sDoc != null) getStringField(sDoc, "activationCode") else null) ?: ""
                         val expectedCode = expectedUserCode.ifBlank { expectedSubCode }.trim().uppercase()
                         if (expectedCode.isBlank() || entered != expectedCode) {
                             toast("❌ غلط کوڈ! واٹس ایپ پر ایڈمن سے درست کوڈ حاصل کریں۔")

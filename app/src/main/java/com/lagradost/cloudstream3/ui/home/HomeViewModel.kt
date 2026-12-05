@@ -348,20 +348,7 @@ class HomeViewModel : ViewModel() {
                 }
             }
             
-                        val finalExpandable = if (streamxMode == "ADULT") {
-                            val adultRx = Regex("""(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral|hot|desire)""")
-                            val adultOnlyRows = expandable.filter { eh ->
-                                adultRx.containsMatchIn(eh.homepageList.name) ||
-                                    eh.homepageList.list.any { itm ->
-                                        itm.type == com.lagradost.cloudstream3.TvType.NSFW ||
-                                            adultRx.containsMatchIn(itm.name)
-                                    }
-                            }
-                            adultOnlyRows.ifEmpty { expandable }
-                        } else {
-                            expandable
-                        }
-                        _page.postValue(Resource.Success(finalExpandable))
+                        _page.postValue(Resource.Success(expandable))
         }
 
         lock -= name
@@ -662,7 +649,20 @@ class HomeViewModel : ViewModel() {
                     }
                     android.util.Log.d("StreamXHome", "Aggregation complete: mode=$streamxMode finalSections=${expandable.size}")
                 
-                        _page.postValue(Resource.Success(expandable))
+                        val finalExpandable = if (streamxMode == "ADULT") {
+                            val adultRx = Regex("""(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral|hot|desire)""")
+                            val adultOnlyRows = expandable.filter { eh ->
+                                adultRx.containsMatchIn(eh.list.name) ||
+                                    eh.list.list.any { itm ->
+                                        itm.type == com.lagradost.cloudstream3.TvType.NSFW ||
+                                            adultRx.containsMatchIn(itm.name)
+                                    }
+                            }
+                            adultOnlyRows.ifEmpty { expandable }
+                        } else {
+                            expandable
+                        }
+                        _page.postValue(Resource.Success(finalExpandable))
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
                     logError(e)

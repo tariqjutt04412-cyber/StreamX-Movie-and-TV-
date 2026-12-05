@@ -277,14 +277,14 @@ class StreamXAdminActivity : Activity() {
                     row.addView(pillBtn(toggleLabel, blackBtn) {
                         val nextStatus = if (status == "blocked") "active" else "blocked"
                         val b = JSONObject().put("fields", JSONObject().put("accountStatus", strVal(nextStatus)))
-                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=accountStatus", b.toString(), token) { _, _ ->
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=accountStatus", b.toString(), token) { _, _, _ ->
                             toast("User status: $nextStatus")
                             loadUsersTab()
                         }
                     })
                     row.addView(pillBtn("🔓 Reset Device", darkBtn) {
                         val b = JSONObject().put("fields", JSONObject().put("deviceId", strVal("")))
-                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=deviceId", b.toString(), token) { _, _ ->
+                        fsRequest("PATCH", "users/$uid?updateMask.fieldPaths=deviceId", b.toString(), token) { _, _, _ ->
                             toast("🔓 Device Lock Reset! User can login on new phone.")
                             loadUsersTab()
                         }
@@ -293,9 +293,9 @@ class StreamXAdminActivity : Activity() {
                         android.app.AlertDialog.Builder(this)
                             .setTitle("Delete Customer?")
                             .setMessage("Remove $uname ($email) permanently?")
-                            .setPositiveButton("Delete") { _, _ ->
-                                fsRequest("DELETE", "users/$uid", null, token) { _, _ ->
-                                    fsRequest("DELETE", "subscriptions/$uid", null, token) { _, _ ->
+                            .setPositiveButton("Delete") { _, _, _ ->
+                                fsRequest("DELETE", "users/$uid", null, token) { _, _, _ ->
+                                    fsRequest("DELETE", "subscriptions/$uid", null, token) { _, _, _ ->
                                         toast("🗑️ Customer Deleted")
                                         loadUsersTab()
                                     }
