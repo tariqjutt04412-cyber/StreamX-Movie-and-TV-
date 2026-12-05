@@ -46,15 +46,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Generate Numeric Release Tag
+        run: echo "VER_TAG=v$(( $(date +%s) / 60 + 15 ))" >> $GITHUB_ENV
+
       - name: Publish Direct StreamX.apk Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          make_latest: true
+          make_latest: false
           draft: false
           prerelease: false
           name: StreamX Latest Release
           body: Direct 1-Click Install APK for StreamX Movie & TV (No ZIP required).
+          files: |
+            StreamX.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Auto-Update Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VER_TAG }}
+          make_latest: true
+          draft: false
+          prerelease: false
+          name: StreamX ${{ env.VER_TAG }}
+          body: StreamX Mandatory Auto-Update APK
           files: |
             StreamX.apk
         env:

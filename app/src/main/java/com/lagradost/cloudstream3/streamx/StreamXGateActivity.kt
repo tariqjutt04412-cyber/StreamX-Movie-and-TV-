@@ -794,17 +794,24 @@ class StreamXGateActivity : Activity() {
                         }
                         sdf.format(java.util.Date(packageManager.getPackageInfo(packageName, 0).lastUpdateTime + 120_000L))
                     } catch (_: Throwable) { "" }
-                    val hasNewerRelease = (tag > currentCode) ||
-                        (releaseUpdatedAt.isNotEmpty() && installedIsoUtc.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
+                    val hasNewerRelease = (releaseUpdatedAt.isNotEmpty() && installedIsoUtc.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
                     if (hasNewerRelease && apkLink.startsWith("http")) {
                         runOnUiThread {
-                            android.app.AlertDialog.Builder(this)
-                                .setTitle("🚀 StreamX Auto-Update (v$tag)")
-                                .setMessage("نئی اپ ڈیٹ دستیاب ہے! Update Now دبائیں—ایپ خودبخود ڈاؤن لوڈ ہو کر انسٹال ہو جائے گی۔")
+                            val updateDialog = android.app.AlertDialog.Builder(this)
+                                .setTitle("⚠️ ضروری اپڈیٹ (Mandatory Update)")
+                                .setMessage("یہ اپڈیٹ آپ کے لیے انتہائی ضروری ہے۔\n\nایپ چلانے کے لیے اسے لازمی اپڈیٹ کریں، اس کے بغیر ایپ آگے نہیں چلے گی۔")
                                 .setCancelable(false)
                                 .setPositiveButton("Update Now") { _, _ -> downloadAndInstallApk(apkLink) }
-                                .setNegativeButton("Later", null)
-                                .show()
+                                .create()
+                        updateDialog.setCanceledOnTouchOutside(false)
+                        updateDialog.setOnDismissListener {
+                            if (!isFinishing && !isDestroyed) {
+                                window?.decorView?.postDelayed({
+                                    try { if (!isFinishing && !isDestroyed) updateDialog.show() } catch (_: Throwable) {}
+                                }, 800L)
+                            }
+                        }
+                        updateDialog.show()
                         }
                     }
                 }
