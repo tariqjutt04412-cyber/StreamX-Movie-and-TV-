@@ -204,10 +204,10 @@ class StreamXGateActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             val dnsInitSp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-            if (!dnsInitSp.getBoolean("cf_dns_default_applied_v2", false)) {
+            if (!dnsInitSp.getBoolean("dns_reset_to_none_v3", false)) {
                 val defSp = getSharedPreferences("${packageName}_preferences", android.content.Context.MODE_PRIVATE)
-                defSp.edit().putInt(getString(com.lagradost.cloudstream3.R.string.dns_key), 2).apply()
-                dnsInitSp.edit().putBoolean("cf_dns_default_applied_v2", true).apply()
+                defSp.edit().putInt(getString(com.lagradost.cloudstream3.R.string.dns_key), 0).apply()
+                dnsInitSp.edit().putBoolean("dns_reset_to_none_v3", true).apply()
             }
         } catch (_: Throwable) {}
         StreamXDockManager.init(application)

@@ -49,6 +49,10 @@ jobs:
       - name: Generate Numeric Release Tag
         run: echo "VER_TAG=v$(( $(date +%s) / 60 + 15 ))" >> $GITHUB_ENV
 
+      - name: Verify libsqlite3x.so in APK
+        run: |
+          unzip -l StreamX.apk | grep "libsqlite3x.so"
+
       - name: Publish Direct StreamX.apk Release
         uses: softprops/action-gh-release@v2
         with:

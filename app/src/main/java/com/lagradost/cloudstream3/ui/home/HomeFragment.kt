@@ -774,7 +774,33 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             }
 
 
-            homeMasterRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            var streamxBannerAutoSlideStarted = false
+        if (!streamxBannerAutoSlideStarted) {
+            streamxBannerAutoSlideStarted = true
+            val bannerHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            val bannerRunnable = object : Runnable {
+                override fun run() {
+                    try {
+                        if (isAdded && view != null) {
+                            val rv = view?.findViewById<RecyclerView>(R.id.home_preview_viewpager)
+                                ?: view?.findViewById<RecyclerView>(R.id.home_master_recycler)
+                            if (rv != null && rv.id == R.id.home_preview_viewpager) {
+                                val count = rv.adapter?.itemCount ?: 0
+                                if (count > 1) {
+                                    val lm = rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+                                    val cur = lm?.findFirstVisibleItemPosition() ?: 0
+                                    val next = if (cur + 1 >= count) 0 else cur + 1
+                                    rv.smoothScrollToPosition(next)
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                    bannerHandler.postDelayed(this, 4200L)
+                }
+            }
+            bannerHandler.postDelayed(bannerRunnable, 4200L)
+        }
+        homeMasterRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (isLayout(PHONE)) {
                         // Fab is only relevant to Phone
