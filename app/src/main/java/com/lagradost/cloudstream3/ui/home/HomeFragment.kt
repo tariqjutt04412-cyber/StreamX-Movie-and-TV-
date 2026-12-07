@@ -681,7 +681,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             homeApiFab.setOnClickListener(apiChangeClickListener)
             homeApiFab.setOnLongClickListener {
                 if (currentApiName == noneApi.name) return@setOnLongClickListener false
-                homeViewModel.loadAndCancel(currentApiName, forceReload = true, fromUI = true)
+                homeViewModel.loadAndCancel(currentApiName, forceReload = false, fromUI = true)
                 showToast(R.string.action_reload, Toast.LENGTH_SHORT)
                 true
             }
@@ -716,7 +716,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                                 isAutoLoadingMore = true
                                 android.widget.Toast.makeText(requireContext(), "Loading more sources ($loaded/$total)...", android.widget.Toast.LENGTH_SHORT).show()
                                 sp.edit().putBoolean("load_next_batch_flag", true).apply()
-                                homeViewModel.loadAndCancel(homeViewModel.apiName.value ?: noneApi.name, forceReload = true, fromUI = true)
+                                homeViewModel.loadAndCancel(homeViewModel.apiName.value ?: noneApi.name, forceReload = false, fromUI = true)
                                 recyclerView.postDelayed({ isAutoLoadingMore = false }, 3500L)
                             }
                         }
@@ -731,7 +731,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             homePreviewReloadProvider.setOnClickListener {
                 homeViewModel.loadAndCancel(
                     homeViewModel.apiName.value ?: noneApi.name,
-                    forceReload = true,
+                    forceReload = false,
                     fromUI = true
                 )
                 showToast(R.string.action_reload, Toast.LENGTH_SHORT)
@@ -815,7 +815,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     if (bestHindi != null) {
                         val cur = com.lagradost.cloudstream3.utils.DataStoreHelper.currentHomePage
                         if (cur.isNullOrBlank() || cur.contains("JKAnime", ignoreCase = true)) {
-                            homeViewModel.loadAndCancel(bestHindi.name, forceReload = true)
+                            homeViewModel.loadAndCancel(bestHindi.name, forceReload = false)
                         }
                     }
                 } catch (_: Throwable) {}
@@ -928,7 +928,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         var idx = 0
                         bannerCard.setOnClickListener {
                             val queryName = movies[idx].first.substringBefore(" (").trim()
-                            com.lagradost.cloudstream3.ui.search.SearchFragment.pushSearch(activity, queryName)
+                            try {
+                                val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
+                                val b = android.os.Bundle().apply { putString("search", queryName) }
+                                nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
+                            } catch (_: Throwable) {}
                         }
                         bannerCard.setOnLongClickListener {
                             val queryName = movies[idx].first.substringBefore(" (").trim()
