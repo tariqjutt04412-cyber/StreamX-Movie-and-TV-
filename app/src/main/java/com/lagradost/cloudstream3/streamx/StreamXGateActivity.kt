@@ -232,7 +232,7 @@ class StreamXGateActivity : Activity() {
                                 if (dl.endsWith(".apk")) { apkLink = dl; break }
                             }
                         }
-                        val needsUpdate = (tag > currentCode) || (releaseUpdatedAt.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
+                        val needsUpdate = tag > currentCode
                         if (needsUpdate && apkLink.startsWith("http")) {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -909,7 +909,7 @@ class StreamXGateActivity : Activity() {
                         }
                         sdf.format(java.util.Date(packageManager.getPackageInfo(packageName, 0).lastUpdateTime + 120_000L))
                     } catch (_: Throwable) { "" }
-                    val hasNewerRelease = (releaseUpdatedAt.isNotEmpty() && installedIsoUtc.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
+                    val hasNewerRelease = false
                     if (hasNewerRelease && apkLink.startsWith("http")) {
                         runOnUiThread {
                             val updateDialog = android.app.AlertDialog.Builder(this)

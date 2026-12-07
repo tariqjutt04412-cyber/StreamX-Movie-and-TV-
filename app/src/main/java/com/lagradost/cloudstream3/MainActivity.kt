@@ -664,14 +664,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         }
                         if (c.responseCode in 200..299) {
                             val xml = c.inputStream.bufferedReader().use { it.readText() }
-                            val updatedMatch = Regex("<updated>([^<]+)</updated>").findAll(xml).drop(1).firstOrNull()?.groupValues?.get(1) ?: ""
+                            val titleMatch = Regex("<title>([^<]+)</title>").findAll(xml).drop(1).firstOrNull()?.groupValues?.get(1) ?: ""
+                            val remoteVer = titleMatch.filter { it.isDigit() }.toLongOrNull() ?: 0L
                             val pInfo = packageManager.getPackageInfo(packageName, 0)
-                            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-                                timeZone = java.util.TimeZone.getTimeZone("UTC")
-                            }
-                            val installedIsoUtc = sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
+                            val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                             val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-                            val needsUpdate = updatedMatch.isNotEmpty() && updatedMatch > installedIsoUtc
+                            val needsUpdate = remoteVer > currentVer
                             if (needsUpdate) {
                                 runOnUiThread {
                                     if (isFinishing || isDestroyed) return@runOnUiThread

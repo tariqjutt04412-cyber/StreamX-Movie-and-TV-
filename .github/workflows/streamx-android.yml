@@ -31,6 +31,13 @@ jobs:
           packages: platform-tools
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Sync Version Code Before Build
+        run: |
+          VER_NUM=$(( $(date +%s) / 60 ))
+          echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
+          echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
+          sed -i "s/versionCode = [0-9]\+/versionCode = $VER_NUM/g" app/build.gradle.kts
+
       - name: Build APK
         run: |
           chmod +x ./gradlew
@@ -47,25 +54,14 @@ jobs:
           retention-days: 14
 
       - name: Generate Numeric Release Tag
-        run: echo "VER_TAG=v$(( $(date +%s) / 60 + 1000000000 ))" >> $GITHUB_ENV
+        run: |
+          VER_NUM=$(( $(date +%s) / 60 ))
+          echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
+          echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
 
       - name: Verify libsqlite3x.so in APK
         run: |
           unzip -l StreamX.apk | grep "libsqlite3x.so"
-
-      - name: Publish Direct StreamX.apk Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          make_latest: false
-          draft: false
-          prerelease: false
-          name: StreamX Latest Release
-          body: Direct 1-Click Install APK for StreamX Movie & TV (No ZIP required).
-          files: |
-            StreamX.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish Auto-Update Release
         uses: softprops/action-gh-release@v2
