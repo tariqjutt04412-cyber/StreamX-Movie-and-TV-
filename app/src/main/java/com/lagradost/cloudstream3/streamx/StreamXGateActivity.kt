@@ -1138,7 +1138,7 @@ private fun android.app.Activity.streamxShowUpdateIfNewer(dlg: android.app.Alert
             val pi = packageManager.getPackageInfo(packageName, 0)
             val curV = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
             val js = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis()).readText()
-            val remV = Regex("\"versionCode\"\s*:\s*(\d+)").find(js)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val remV = Regex("""\x22versionCode\x22\s*:\s*(\d+)""").find(js)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             if (remV > curV) {
                 runOnUiThread { if (!isFinishing) dlg.show() }
             }
