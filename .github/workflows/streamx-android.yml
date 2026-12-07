@@ -52,6 +52,10 @@ jobs:
       - name: Zipalign and Sign StreamX.apk
         run: |
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
           "$BUILD_TOOLS/zipalign" -f -p 4 StreamX.apk StreamX_aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out StreamX.apk StreamX_aligned.apk
           rm -f StreamX_aligned.apk
