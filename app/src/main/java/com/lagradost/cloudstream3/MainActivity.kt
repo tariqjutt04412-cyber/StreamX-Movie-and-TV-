@@ -652,27 +652,39 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         if (streamxResumeUpdateCheck) {
             val spUpd = getSharedPreferences("streamx_upd_prefs", android.content.Context.MODE_PRIVATE)
             val nowMs = System.currentTimeMillis()
-            if (nowMs - spUpd.getLong("last_chk", 0L) > 8000L) {
+            if (nowMs - spUpd.getLong("last_chk", 0L) > 5000L) {
                 spUpd.edit().putLong("last_chk", nowMs).apply()
                 Thread {
                     try {
                         val pInfo = packageManager.getPackageInfo(packageName, 0)
                         val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                        val atomUrl = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases.atom?t=$nowMs"
-                        val conn = (java.net.URL(atomUrl).openConnection() as java.net.HttpURLConnection).apply {
-                            connectTimeout = 7000
-                            readTimeout = 7000
-                            setRequestProperty("Cache-Control", "no-cache")
-                        }
-                        val xml = conn.inputStream.bufferedReader().readText()
-                        val titles = Regex("<title>([^<]+)</title>").findAll(xml).drop(1).mapNotNull {
-                            it.groupValues[1].filter { ch -> ch.isDigit() }.toLongOrNull()
-                        }.toList()
-                        val remoteVer = titles.maxOrNull() ?: 0L
+                        var fbVer = 0L
+                        var fbUrl = ""
+                        try {
+                            val fbJson = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=$nowMs").readText()
+                            fbVer = Regex("\"versionCode\"\\s*:\\s*(\\d+)").find(fbJson)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                            fbUrl = Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(fbJson)?.groupValues?.get(1) ?: ""
+                        } catch (_: Throwable) {}
+
+                        var ghVer = 0L
+                        try {
+                            val atomUrl = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases.atom?t=$nowMs"
+                            val conn = (java.net.URL(atomUrl).openConnection() as java.net.HttpURLConnection).apply {
+                                connectTimeout = 6000
+                                readTimeout = 6000
+                                setRequestProperty("Cache-Control", "no-cache")
+                            }
+                            val xml = conn.inputStream.bufferedReader().readText()
+                            ghVer = Regex("<title>([^<]+)</title>").findAll(xml).drop(1).mapNotNull {
+                                it.groupValues[1].filter { ch -> ch.isDigit() }.toLongOrNull()
+                            }.maxOrNull() ?: 0L
+                        } catch (_: Throwable) {}
+
+                        val remoteVer = maxOf(fbVer, ghVer)
+                        val apkLink = if (fbUrl.startsWith("http")) fbUrl else "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
                         if (remoteVer > currentVer) {
-                            val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
                             runOnUiThread {
-                                if (!isFinishing && window.decorView.findViewWithTag<android.view.View>("streamx_force_upd") == null) {
+                                if (!isFinishing) {
                                     val dlg = android.app.AlertDialog.Builder(this)
                                         .setTitle("نئی StreamX اپڈیٹ دستیاب ہے (v$remoteVer)")
                                         .setMessage("نئے فیچرز، تیز رفتار سرورز اور ایڈمن کنٹرول فعال کرنے کے لیے ابھی اپڈیٹ انسٹال کریں۔")
@@ -691,7 +703,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }.start()
             }
         }
-
         var streamxFastClientApplied = true
         if (streamxFastClientApplied) {
             try {

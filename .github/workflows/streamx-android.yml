@@ -76,3 +76,10 @@ jobs:
             StreamX.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Live Update Metadata to Firebase
+        run: |
+          APK_URL="https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
+          curl -s -X PUT -H "Content-Type: application/json" \
+            -d "{\"versionCode\": $VER_NUM, \"tag\": \"$VER_TAG\", \"url\": \"$APK_URL\", \"updatedAt\": $(date +%s)}" \
+            "https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json"
