@@ -202,6 +202,121 @@ class StreamXGateActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        var streamxFrontUpdateChecked = false
+        if (!streamxFrontUpdateChecked) {
+            streamxFrontUpdateChecked = true
+            Thread {
+                try {
+                    val u = java.net.URL("https://api.github.com/repos/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest")
+                    val c = (u.openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    if (c.responseCode in 200..299) {
+                        val obj = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                        val tag = obj.optString("tag_name").filter { it.isDigit() }.toLongOrNull() ?: 0L
+                        val releaseUpdatedAt = obj.optString("updated_at").ifEmpty { obj.optString("published_at") }
+                        val pInfo = packageManager.getPackageInfo(packageName, 0)
+                        val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
+                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                            timeZone = java.util.TimeZone.getTimeZone("UTC")
+                        }
+                        val installedIsoUtc = sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
+                        var apkLink = ""
+                        val assets = obj.optJSONArray("assets")
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val dl = assets.getJSONObject(i).optString("browser_download_url")
+                                if (dl.endsWith(".apk")) { apkLink = dl; break }
+                            }
+                        }
+                        val needsUpdate = (tag > currentCode) || (releaseUpdatedAt.isNotEmpty() && releaseUpdatedAt > installedIsoUtc)
+                        if (needsUpdate && apkLink.startsWith("http")) {
+                            runOnUiThread {
+                                if (isFinishing || isDestroyed) return@runOnUiThread
+                                val box = android.app.AlertDialog.Builder(this)
+                                    .setTitle("⚠️ ضروری اپڈیٹ (Mandatory Update)")
+                                    .setMessage("یہ اپڈیٹ آپ کے لیے ضروری ہے، براہِ کرم اسے لازمی اپڈیٹ کریں۔\n\nنوٹ: اپڈیٹ کرنے سے آپ کا لاگ ان، کوڈ اور ڈیوائس لاک محفوظ رہے گا۔")
+                                    .setCancelable(false)
+                                    .setPositiveButton("فوری اپڈیٹ کریں (Update Now)", null)
+                                    .create()
+                                box.setCanceledOnTouchOutside(false)
+                                box.setOnShowListener {
+                                    val btn = box.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                                    btn.setOnClickListener {
+                                        btn.isEnabled = false
+                                        btn.text = "ڈاؤن لوڈ ہو رہا ہے... 0%"
+                                        Thread {
+                                            try {
+                                                val outFile = java.io.File(externalCacheDir ?: cacheDir, "StreamX_Update.apk")
+                                                val dConn = (java.net.URL(apkLink).openConnection() as java.net.HttpURLConnection).apply {
+                                                    instanceFollowRedirects = true
+                                                    connectTimeout = 15000
+                                                    readTimeout = 30000
+                                                }
+                                                val total = dConn.contentLength
+                                                dConn.inputStream.use { input ->
+                                                    java.io.FileOutputStream(outFile).use { output ->
+                                                        val buf = ByteArray(16384)
+                                                        var read: Int
+                                                        var done = 0L
+                                                        var lastPct = -1
+                                                        while (input.read(buf).also { read = it } != -1) {
+                                                            output.write(buf, 0, read)
+                                                            done += read
+                                                            if (total > 0) {
+                                                                val pct = ((done * 100) / total).toInt()
+                                                                if (pct != lastPct) {
+                                                                    lastPct = pct
+                                                                    runOnUiThread { btn.text = "ڈاؤن لوڈ ہو رہا ہے... $pct%" }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                runOnUiThread {
+                                                    btn.isEnabled = true
+                                                    btn.text = "انسٹال کریں (Install Now)"
+                                                    try {
+                                                        val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                                                            this,
+                                                            "${packageName}.provider",
+                                                            outFile
+                                                        )
+                                                        val installIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        }
+                                                        startActivity(installIntent)
+                                                    } catch (_: Throwable) {
+                                                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(apkLink)))
+                                                    }
+                                                }
+                                            } catch (_: Throwable) {
+                                                runOnUiThread {
+                                                    btn.isEnabled = true
+                                                    btn.text = "دوبارہ کوشش کریں (Retry)"
+                                                }
+                                            }
+                                        }.start()
+                                    }
+                                }
+                                box.setOnDismissListener {
+                                    if (!isFinishing && !isDestroyed) {
+                                        window?.decorView?.postDelayed({
+                                            try { if (!isFinishing && !isDestroyed) box.show() } catch (_: Throwable) {}
+                                        }, 600L)
+                                    }
+                                }
+                                box.show()
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {}
+            }.start()
+        }
         try {
             val dnsInitSp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
             if (!dnsInitSp.getBoolean("dns_reset_to_none_v3", false)) {
