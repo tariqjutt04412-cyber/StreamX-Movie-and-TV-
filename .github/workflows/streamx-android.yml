@@ -36,14 +36,22 @@ jobs:
           VER_NUM=$(( 30000000 + ($(date +%s) - 1796000000) / 60 ))
           echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
           echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
-          sed -i "s/versionCode = 30000000/versionCode = $VER_NUM/g" app/build.gradle.kts
 
       - name: Build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleStableDebug
+          ./gradlew --no-daemon -PstreamxVersionCode=$VER_NUM assembleStableDebug
       - name: Prepare Direct StreamX.apk
         run: cp app/build/outputs/apk/stable/debug/*.apk StreamX.apk
+
+      - name: Verify APK Internal versionCode Matches VER_NUM
+        run: |
+          AAPT2=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "aapt2" | sort -V | tail -n 1)
+          if [ -n "$AAPT2" ]; then
+            APK_VER=$("$AAPT2" dump badging StreamX.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+            echo "APK_INTERNAL_VERSION_CODE=$APK_VER vs EXPECTED_VER_NUM=$VER_NUM"
+            [ "$APK_VER" = "$VER_NUM" ]
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -55,9 +63,7 @@ jobs:
 
       - name: Generate Numeric Release Tag
         run: |
-          VER_NUM=$(( 30000000 + ($(date +%s) - 1796000000) / 60 ))
-          echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
-          echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
+          echo "Using locked build version: VER_NUM=$VER_NUM VER_TAG=$VER_TAG"
 
       - name: Verify libsqlite3x.so in APK
         run: |
