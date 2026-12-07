@@ -394,34 +394,7 @@ class HomeViewModel : ViewModel() {
             updatePreviewResponses(previewResponses, previewResponsesAdded, currentShuffledList, 1)
             _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
 
-                        try {
-                            val existingList = previewResponsesAdded.toMutableList()
-                            val curatedFeatured = listOf(
-                                com.lagradost.cloudstream3.newMovieSearchResponse(
-                                    name = "Pushpa 2: The Rule (Hindi)",
-                                    url = "https://www.themoviedb.org/movie/857598",
-                                    type = com.lagradost.cloudstream3.TvType.Movie
-                                ) {
-                                    this.posterUrl = "https://image.tmdb.org/t/p/w780/w5463421.jpg"
-                                },
-                                com.lagradost.cloudstream3.newMovieSearchResponse(
-                                    name = "Dhurandhar (Hindi Action)",
-                                    url = "https://www.themoviedb.org/movie/1291608",
-                                    type = com.lagradost.cloudstream3.TvType.Movie
-                                ) {
-                                    this.posterUrl = "https://image.tmdb.org/t/p/w780/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg"
-                                },
-                                com.lagradost.cloudstream3.newMovieSearchResponse(
-                                    name = "Chhaava (Hindi HD)",
-                                    url = "https://www.themoviedb.org/movie/1156593",
-                                    type = com.lagradost.cloudstream3.TvType.Movie
-                                ) {
-                                    this.posterUrl = "https://image.tmdb.org/t/p/w780/417tYZ4XUyJrtyZXj7HpvWf1E8f.jpg"
-                                }
-                            )
-                            val mergedBanner = (curatedFeatured + existingList).distinctBy { it.name }
-                            _preview.postValue(Resource.Success(Pair(true, mergedBanner)))
-                        } catch (_: Throwable) {}        }
+        }
     }
 
     private fun load(api: MainAPI): Job = ioSafe {
