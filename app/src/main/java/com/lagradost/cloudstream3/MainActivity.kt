@@ -648,6 +648,117 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onResume() {
+        try {
+            val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            if (now - prefs.getLong("last_upd_chk", 0L) > 15_000L) {
+                prefs.edit().putLong("last_upd_chk", now).apply()
+                Thread {
+                    try {
+                        val u = java.net.URL("https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases.atom")
+                        val c = (u.openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 8000
+                            readTimeout = 8000
+                            setRequestProperty("User-Agent", "Mozilla/5.0")
+                        }
+                        if (c.responseCode in 200..299) {
+                            val xml = c.inputStream.bufferedReader().use { it.readText() }
+                            val updatedMatch = Regex("<updated>([^<]+)</updated>").findAll(xml).drop(1).firstOrNull()?.groupValues?.get(1) ?: ""
+                            val pInfo = packageManager.getPackageInfo(packageName, 0)
+                            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                                timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            }
+                            val installedIsoUtc = sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
+                            val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
+                            val needsUpdate = updatedMatch.isNotEmpty() && updatedMatch > installedIsoUtc
+                            if (needsUpdate) {
+                                runOnUiThread {
+                                    if (isFinishing || isDestroyed) return@runOnUiThread
+                                    val box = android.app.AlertDialog.Builder(this)
+                                        .setTitle("⚠️ ضروری اپڈیٹ (Mandatory Update)")
+                                        .setMessage("یہ اپڈیٹ آپ کے لیے ضروری ہے، براہِ کرم اسے لازمی اپڈیٹ کریں۔\n\nنئے فیچرز: 5 آٹو-سلائیڈ مووی بینرز + پوسٹر دبا کر رکھنے پر ٹریلر پری ویو + تیز ہندی سرورز۔")
+                                        .setCancelable(false)
+                                        .setPositiveButton("فوری اپڈیٹ کریں (Update Now)", null)
+                                        .create()
+                                    box.setCanceledOnTouchOutside(false)
+                                    box.setOnShowListener {
+                                        val btn = box.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                                        btn.setOnClickListener {
+                                            btn.isEnabled = false
+                                            btn.text = "ڈاؤن لوڈ ہو رہا ہے... 0%"
+                                            Thread {
+                                                try {
+                                                    val outFile = java.io.File(externalCacheDir ?: cacheDir, "StreamX_Update.apk")
+                                                    val dConn = (java.net.URL(apkLink).openConnection() as java.net.HttpURLConnection).apply {
+                                                        instanceFollowRedirects = true
+                                                        connectTimeout = 15000
+                                                        readTimeout = 30000
+                                                    }
+                                                    val total = dConn.contentLength
+                                                    dConn.inputStream.use { input ->
+                                                        java.io.FileOutputStream(outFile).use { output ->
+                                                            val buf = ByteArray(16384)
+                                                            var read: Int
+                                                            var done = 0L
+                                                            var lastPct = -1
+                                                            while (input.read(buf).also { read = it } != -1) {
+                                                                output.write(buf, 0, read)
+                                                                done += read
+                                                                if (total > 0) {
+                                                                    val pct = ((done * 100) / total).toInt()
+                                                                    if (pct != lastPct) {
+                                                                        lastPct = pct
+                                                                        runOnUiThread { btn.text = "ڈاؤن لوڈ ہو رہا ہے... $pct%" }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    runOnUiThread {
+                                                        btn.isEnabled = true
+                                                        btn.text = "انسٹال کریں (Install Now)"
+                                                        try {
+                                                            val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                                                                this,
+                                                                "${packageName}.provider",
+                                                                outFile
+                                                            )
+                                                            val installIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                            }
+                                                            startActivity(installIntent)
+                                                        } catch (_: Throwable) {
+                                                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(apkLink)))
+                                                        }
+                                                    }
+                                                } catch (_: Throwable) {
+                                                    runOnUiThread {
+                                                        btn.isEnabled = true
+                                                        btn.text = "دوبارہ کوشش کریں (Retry)"
+                                                    }
+                                                }
+                                            }.start()
+                                        }
+                                    }
+                                    box.setOnDismissListener {
+                                        if (!isFinishing && !isDestroyed) {
+                                            window?.decorView?.postDelayed({
+                                                try { if (!isFinishing && !isDestroyed) box.show() } catch (_: Throwable) {}
+                                            }, 600L)
+                                        }
+                                    }
+                                    box.show()
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }.start()
+            }
+        } catch (_: Throwable) {}
+        // streamxMainMandatoryCheck
+
         com.lagradost.cloudstream3.streamx.StreamXMusicActivity.pendingResult?.let { pending ->
             com.lagradost.cloudstream3.streamx.StreamXMusicActivity.pendingResult = null
             window?.decorView?.postDelayed({
