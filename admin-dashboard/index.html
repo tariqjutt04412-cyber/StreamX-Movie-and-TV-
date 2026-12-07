@@ -40,4 +40,13 @@ $('addChannel').onclick=()=>{const name=$('chName').value.trim(),url=$('chUrl').
 $('addAnnouncement').onclick=()=>{const title=$('announcementTitle').value.trim(),body=$('announcementBody').value.trim();if(!title||!body)return alert('Enter announcement title and message');addRecord('announcements',{title,body})};
 async function loadManaged(){const host=$('managedRecords');if(!host)return;host.innerHTML='';for(const col of ['sources','iptv_playlists','iptv_channels','announcements']){const snap=await getDocs(collection(db,col));const h=document.createElement('h4');h.textContent=col+' ('+snap.size+')';host.append(h);for(const d of snap.docs){const x=d.data(),line=document.createElement('div');line.className='panel';line.style.margin='8px 0';const title=document.createElement('strong');title.textContent=x.name||x.title||d.id;const meta=document.createElement('span');meta.className='muted';meta.textContent=' · '+(x.country||x.language||x.category||'')+' · '+(x.enabled===false?'disabled':'enabled');line.append(title,meta);const toggle=document.createElement('button');toggle.className='secondary';toggle.style.marginLeft='10px';toggle.textContent=x.enabled===false?'Enable':'Disable';toggle.onclick=async()=>{await updateDoc(doc(db,col,d.id),{enabled:x.enabled===false});await loadManaged()};const del=document.createElement('button');del.className='no';del.style.marginLeft='6px';del.textContent='Delete';del.onclick=async()=>{if(confirm('Delete '+(x.name||x.title||d.id)+'?')){await deleteDoc(doc(db,col,d.id));await loadManaged()}};line.append(toggle,del);host.append(line)}}}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden');document.querySelectorAll('[data-tab]').forEach(x=>x.classList.add('secondary'));b.classList.remove('secondary')});
+</script><script>
+window.toggleStreamX18Plus = function(uid, enabled) {
+  if (typeof firebase !== 'undefined' && firebase.database) {
+    var path = uid ? ('users/' + uid + '/allow18Plus') : 'app_settings/public/allow18Plus';
+    firebase.database().ref(path).set(!!enabled).then(function() {
+      alert('18+ Adult Section: ' + (enabled ? 'ON' : 'OFF'));
+    });
+  }
+};
 </script></body></html>

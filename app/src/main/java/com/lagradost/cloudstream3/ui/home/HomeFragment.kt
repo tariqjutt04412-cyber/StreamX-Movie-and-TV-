@@ -826,140 +826,83 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             view?.post {
                 try {
                     val rootVg = view as? android.view.ViewGroup
-                    if (rootVg != null && rootVg.findViewWithTag<android.view.View>("streamx_top_banner") == null) {
-                        val ctx = requireContext()
-                        val density = resources.displayMetrics.density
-                        fun dp(v: Int) = (v * density).toInt()
-
-                        val movies = listOf(
-                            Triple("Pushpa 2: The Rule (Hindi HD)", "Action • Blockbuster • Dual Audio", "https://image.tmdb.org/t/p/w780/k5X1b5G5Z3n5uK2x0b9Z5y5Q5xL.jpg"),
-                            Triple("Chhaava (Hindi Full HD)", "Historical • Action • Hindi", "https://image.tmdb.org/t/p/w780/417tYZ4XUyJrtyZXj7HpvWf1E8f.jpg"),
-                            Triple("Kalki 2898 AD (Hindi Dubbed)", "Sci-Fi • Action • Multi Audio", "https://image.tmdb.org/t/p/w780/rstcAnBeTkNQLoWB0tZR6JtIZso.jpg"),
-                            Triple("Stree 2 (Hindi Comedy Horror)", "Trending #1 • Bollywood HD", "https://image.tmdb.org/t/p/w780/e807jDKiFcntZS32ze88X6I96Un.jpg"),
-                            Triple("Jawan (Extended Hindi Cut)", "Action • Thriller • 1080p", "https://image.tmdb.org/t/p/w780/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg")
-                        )
-
-                        val bannerCard = android.widget.FrameLayout(ctx).apply {
-                            tag = "streamx_top_banner"
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                dp(165)
-                            ).apply {
-                                topMargin = dp(48)
-                                leftMargin = dp(12)
-                                rightMargin = dp(12)
-                            }
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(0xFF12141A.toInt())
-                                cornerRadius = dp(16).toFloat()
-                                setStroke(dp(1), 0xFF2E3440.toInt())
-                            }
-                            elevation = dp(8).toFloat()
-                        }
-
-                        val titleTv = android.widget.TextView(ctx).apply {
-                            text = movies[0].first
-                            setTextColor(0xFFFFFFFF.toInt())
-                            textSize = 17f
-                            setTypeface(null, android.graphics.Typeface.BOLD)
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                leftMargin = dp(16)
-                                rightMargin = dp(16)
-                                topMargin = dp(22)
+                    // Find native header poster & title inside the scrollable RecyclerView header so original buttons (+, Play, Info) never move
+                    fun findHeaderViews(vg: android.view.ViewGroup): Triple<android.widget.ImageView?, android.widget.TextView?, android.view.View?> {
+                        var poster: android.widget.ImageView? = null
+                        var title: android.widget.TextView? = null
+                        var playBtn: android.view.View? = null
+                        for (i in 0 until vg.childCount) {
+                            val ch = vg.getChildAt(i)
+                            val idName = try { resources.getResourceEntryName(ch.id) } catch (_: Throwable) { "" }
+                            if (ch is android.widget.ImageView && (idName.contains("poster") || idName.contains("background"))) poster = ch
+                            if (ch is android.widget.TextView && (idName.contains("title") || idName.contains("name"))) title = ch
+                            if (idName.contains("play")) playBtn = ch
+                            if (ch is android.view.ViewGroup) {
+                                val sub = findHeaderViews(ch)
+                                if (poster == null) poster = sub.first
+                                if (title == null) title = sub.second
+                                if (playBtn == null) playBtn = sub.third
                             }
                         }
+                        return Triple(poster, title, playBtn)
+                    }
 
-                        val subTv = android.widget.TextView(ctx).apply {
-                            text = movies[0].second
-                            setTextColor(0xFF4ADE80.toInt())
-                            textSize = 12f
-                            setTypeface(null, android.graphics.Typeface.BOLD)
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                leftMargin = dp(16)
-                                topMargin = dp(48)
-                            }
-                        }
+                    val movies = listOf(
+                        Triple("Pushpa 2: The Rule", "Hindi HD • Action", "https://image.tmdb.org/t/p/w780/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg"),
+                        Triple("Chhaava (2025)", "Hindi Full HD", "https://image.tmdb.org/t/p/w780/417tYZ4XUyJrtyZXj7HpvWf1E8f.jpg"),
+                        Triple("Kalki 2898 AD", "Hindi Dubbed • Sci-Fi", "https://image.tmdb.org/t/p/w780/rstcAnBeTkNQLoWB0tZR6JtIZso.jpg"),
+                        Triple("Stree 2", "Bollywood Hindi HD", "https://image.tmdb.org/t/p/w780/e807jDKiFcntZS32ze88X6I96Un.jpg"),
+                        Triple("Jawan", "Hindi • Action Thriller", "https://image.tmdb.org/t/p/w780/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg")
+                    )
 
-                        val hintTv = android.widget.TextView(ctx).apply {
-                            text = "▶ ٹچ کریں: مووی چلائیں  |  دبا کر رکھیں: ٹریلر پری ویو"
-                            setTextColor(0xFFD1D5DB.toInt())
-                            textSize = 11f
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                leftMargin = dp(16)
-                                bottomMargin = dp(14)
-                                gravity = android.view.Gravity.BOTTOM
-                            }
-                        }
-
-                        val badgeTv = android.widget.TextView(ctx).apply {
-                            text = "STREAMX FEATURED 1/5"
-                            setTextColor(0xFF000000.toInt())
-                            textSize = 10f
-                            setTypeface(null, android.graphics.Typeface.BOLD)
-                            setPadding(dp(8), dp(3), dp(8), dp(3))
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(0xFF22C55E.toInt())
-                                cornerRadius = dp(8).toFloat()
-                            }
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                rightMargin = dp(14)
-                                topMargin = dp(14)
-                                gravity = android.view.Gravity.END
-                            }
-                        }
-
-                        bannerCard.addView(titleTv)
-                        bannerCard.addView(subTv)
-                        bannerCard.addView(hintTv)
-                        bannerCard.addView(badgeTv)
-
+                    if (rootVg != null && rootVg.tag != "streamx_native_carousel_bound") {
+                        rootVg.tag = "streamx_native_carousel_bound"
                         var idx = 0
-                        bannerCard.setOnClickListener {
-                            val queryName = movies[idx].first.substringBefore(" (").trim()
-                            try {
-                                val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
-                                val b = android.os.Bundle().apply { putString("search", queryName) }
-                                nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
-                            } catch (_: Throwable) {}
-                        }
-                        bannerCard.setOnLongClickListener {
-                            val queryName = movies[idx].first.substringBefore(" (").trim()
-                            android.widget.Toast.makeText(ctx, "🎬 لائیو ٹریلر پری ویو: $queryName", android.widget.Toast.LENGTH_SHORT).show()
-                            val ytIntent = android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://m.youtube.com/results?search_query=" + android.net.Uri.encode("$queryName official hindi trailer"))
-                            )
-                            startActivity(ytIntent)
-                            true
-                        }
-
-                        rootVg.addView(bannerCard)
-
                         val h = android.os.Handler(android.os.Looper.getMainLooper())
                         val r = object : Runnable {
                             override fun run() {
-                                if (isAdded && bannerCard.parent != null) {
-                                    idx = (idx + 1) % movies.size
-                                    titleTv.text = movies[idx].first
-                                    subTv.text = movies[idx].second
-                                    badgeTv.text = "STREAMX FEATURED ${idx + 1}/5"
-                                    h.postDelayed(this, 4000L)
+                                if (isAdded && rootVg.parent != null) {
+                                    val (posterIv, titleTv, playBtn) = findHeaderViews(rootVg)
+                                    if (posterIv != null) {
+                                        val curMovie = movies[idx]
+                                        titleTv?.text = curMovie.first
+                                        Thread {
+                                            try {
+                                                val conn = (java.net.URL(curMovie.third).openConnection() as java.net.HttpURLConnection).apply {
+                                                    connectTimeout = 5000
+                                                    readTimeout = 5000
+                                                }
+                                                val bmp = android.graphics.BitmapFactory.decodeStream(conn.inputStream)
+                                                if (bmp != null) {
+                                                    posterIv.post { posterIv.setImageBitmap(bmp) }
+                                                }
+                                            } catch (_: Throwable) {}
+                                        }.start()
+
+                                        posterIv.setOnLongClickListener {
+                                            val q = curMovie.first.substringBefore(" (").trim()
+                                            android.widget.Toast.makeText(requireContext(), "🎬 ٹریلر پری ویو: $q", android.widget.Toast.LENGTH_SHORT).show()
+                                            startActivity(android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse("https://m.youtube.com/results?search_query=" + android.net.Uri.encode("$q official hindi trailer"))
+                                            ))
+                                            true
+                                        }
+                                        playBtn?.setOnClickListener {
+                                            val q = curMovie.first.substringBefore(" (").trim()
+                                            try {
+                                                val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
+                                                val b = android.os.Bundle().apply { putString("search", q) }
+                                                nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
+                                            } catch (_: Throwable) {}
+                                        }
+                                        idx = (idx + 1) % movies.size
+                                    }
+                                    h.postDelayed(this, 4500L)
                                 }
                             }
                         }
-                        h.postDelayed(r, 4000L)
+                        h.postDelayed(r, 800L)
                     }
                 } catch (_: Throwable) {}
             }

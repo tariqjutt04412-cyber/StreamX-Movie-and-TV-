@@ -201,6 +201,16 @@ class StreamXGateActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        var streamx18PlusPolicyEnforced = true
+        if (streamx18PlusPolicyEnforced) {
+            try {
+                val sp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                val allow18 = sp.getBoolean("allow18Plus", false)
+                android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                    .edit().putBoolean("enable_nsfw", allow18).apply()
+            } catch (_: Throwable) {}
+        }
+
         super.onCreate(savedInstanceState)
         var streamxFrontUpdateChecked = false
         if (!streamxFrontUpdateChecked) {
