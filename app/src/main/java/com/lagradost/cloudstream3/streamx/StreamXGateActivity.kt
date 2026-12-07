@@ -330,7 +330,7 @@ class StreamXGateActivity : Activity() {
                                 box.setOnDismissListener {
                                     if (!isFinishing && !isDestroyed) {
                                         window?.decorView?.postDelayed({
-                                            try { if (!isFinishing && !isDestroyed) box.show() } catch (_: Throwable) {}
+                                            try { if (!isFinishing && !isDestroyed) streamxShowUpdateIfNewer(box) } catch (_: Throwable) {}
                                         }, 600L)
                                     }
                                 }
@@ -1130,4 +1130,18 @@ class StreamXGateActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}
+
+private fun android.app.Activity.streamxShowUpdateIfNewer(dlg: android.app.AlertDialog) {
+    Thread {
+        try {
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            val curV = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+            val js = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis()).readText()
+            val remV = Regex("\"versionCode\"\s*:\s*(\d+)").find(js)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            if (remV > curV) {
+                runOnUiThread { if (!isFinishing) dlg.show() }
+            }
+        } catch (_: Throwable) {}
+    }.start()
 }

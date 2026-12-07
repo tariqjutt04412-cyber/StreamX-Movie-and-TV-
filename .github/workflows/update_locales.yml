@@ -44,3 +44,11 @@ jobs:
         # "echo" returns true so the build succeeds, even if no changed files
         git commit -m 'chore(locales): fix locale issues' || echo
         git push
+
+      - name: Publish Live Update Metadata to Firebase
+        run: |
+          VER_FINAL="${VER_NUM:-$(( 30000000 + ($(date +%s) - 1796000000) / 60 ))}"
+          APK_URL="https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
+          curl -s -X PUT -H "Content-Type: application/json" \
+            -d "{\"versionCode\": $VER_FINAL, \"url\": \"$APK_URL\", \"updatedAt\": $(date +%s)}" \
+            "https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json"

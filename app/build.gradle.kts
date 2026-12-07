@@ -107,7 +107,7 @@ android {
         applicationId = "com.streamx.movieandtv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = (project.findProperty("streamxVersionCode")?.toString()?.toIntOrNull()) ?: 30000000
+        versionCode = (project.findProperty("streamxVersionCode")?.toString()?.toIntOrNull()) ?: (System.getenv("VER_NUM")?.toIntOrNull()) ?: 30000000
         versionName = libs.versions.versionName.get()
 
         manifestPlaceholders["target_sdk_version"] = libs.versions.targetSdk.get()
