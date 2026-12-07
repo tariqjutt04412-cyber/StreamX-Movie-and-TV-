@@ -2024,7 +2024,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     com.lagradost.cloudstream3.TvType.AsianDrama.name,
                     com.lagradost.cloudstream3.TvType.Documentary.name
                 )
-                com.lagradost.cloudstream3.utils.DataStoreHelper.setKey("home_type_list", cleanHomeTypes.toList())
+                com.lagradost.cloudstream3.AcraApplication.setKey("home_type_list", cleanHomeTypes.toList())
+                var streamxResetTrappedLiveHome = true
+                if (streamxResetTrappedLiveHome) {
+                    val curApi = com.lagradost.cloudstream3.AcraApplication.getKey<String>("home_api_used") ?: ""
+                    if (curApi.contains("tv", ignoreCase = true) || curApi.contains("live", ignoreCase = true) || curApi.contains("iptv", ignoreCase = true)) {
+                        com.lagradost.cloudstream3.AcraApplication.removeKey("home_api_used")
+                    }
+                }
             } catch (_: Throwable) {}
         }
         var streamxSpeedAndHindiPriority = true
@@ -2076,7 +2083,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 // Never reset/re-download plugins from 0% once saved on phone
                 defPrefs.edit()
                     .putBoolean("auto_update_plugins", !hasSavedPlugins)
-                    .putBoolean("skip_plugin_reload", hasSavedPlugins)
+                    .putBoolean("skip_plugin_reload", false)
                     .apply()
             } catch (_: Throwable) {}
         }
