@@ -107,7 +107,7 @@ android {
         applicationId = "com.streamx.movieandtv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 30000000
+        versionCode = (project.findProperty("streamxVersionCode")?.toString()?.toIntOrNull()) ?: 30000000
         versionName = libs.versions.versionName.get()
 
         manifestPlaceholders["target_sdk_version"] = libs.versions.targetSdk.get()
@@ -369,6 +369,17 @@ android {
     packaging {
         resources {
             pickFirsts.add("META-INF/services/**")
+        }
+    }
+}
+
+android {
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("streamx.keystore")
+            storePassword = "streamx_permanent_key"
+            keyAlias = "streamx"
+            keyPassword = "streamx_permanent_key"
         }
     }
 }
