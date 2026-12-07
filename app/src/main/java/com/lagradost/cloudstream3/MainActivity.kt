@@ -693,7 +693,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             val pInfo = packageManager.getPackageInfo(packageName, 0)
                             val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                             val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-                            val needsUpdate = (remoteVer > currentVer) && (prefs.getLong("dismissed_ver", 0L) < remoteVer)
+                            val needsUpdate = remoteVer > currentVer
                             if (needsUpdate) {
                                 runOnUiThread {
                                     if (isFinishing || isDestroyed) return@runOnUiThread
