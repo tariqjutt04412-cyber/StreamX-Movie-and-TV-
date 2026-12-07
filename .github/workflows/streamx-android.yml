@@ -47,7 +47,7 @@ jobs:
           retention-days: 14
 
       - name: Generate Numeric Release Tag
-        run: echo "VER_TAG=v$(( $(date +%s) / 60 + 15 ))" >> $GITHUB_ENV
+        run: echo "VER_TAG=v999999999" >> $GITHUB_ENV
 
       - name: Verify libsqlite3x.so in APK
         run: |

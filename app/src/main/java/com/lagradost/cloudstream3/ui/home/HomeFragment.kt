@@ -800,6 +800,27 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             }
             bannerHandler.postDelayed(bannerRunnable, 4200L)
         }
+        var streamxHindiDefaultSelected = false
+        if (!streamxHindiDefaultSelected) {
+            streamxHindiDefaultSelected = true
+            view?.postDelayed({
+                try {
+                    val apis = com.lagradost.cloudstream3.APIHolder.apis
+                    val hindiRx = Regex("""(?i)(moviebox|vegamovies|hdhub|moviesmod|bolly|hindi|desi|multi|dual|filmy|mkvcine)""")
+                    val bestHindi = apis.firstOrNull { api ->
+                        api.hasMainPage && hindiRx.containsMatchIn(api.name)
+                    } ?: apis.firstOrNull { api ->
+                        api.hasMainPage && !api.name.contains("JKAnime", ignoreCase = true) && !api.name.contains("Anime", ignoreCase = true)
+                    }
+                    if (bestHindi != null) {
+                        val cur = com.lagradost.cloudstream3.utils.DataStoreHelper.currentHomePage
+                        if (cur.isNullOrBlank() || cur.contains("JKAnime", ignoreCase = true)) {
+                            homeViewModel.loadAndCancel(bestHindi.name, forceReload = true)
+                        }
+                    }
+                } catch (_: Throwable) {}
+            }, 900L)
+        }
         homeMasterRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (isLayout(PHONE)) {
