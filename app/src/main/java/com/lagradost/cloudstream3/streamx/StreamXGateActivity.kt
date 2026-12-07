@@ -231,32 +231,19 @@ class StreamXGateActivity : Activity() {
             streamxFrontUpdateChecked = true
             Thread {
                 try {
-                    val u = java.net.URL("https://api.github.com/repos/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest")
-                    val c = (u.openConnection() as java.net.HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 8000
-                        readTimeout = 8000
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                    }
-                    if (c.responseCode in 200..299) {
-                        val obj = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                        val tag = obj.optString("tag_name").filter { it.isDigit() }.toLongOrNull() ?: 0L
-                        val releaseUpdatedAt = obj.optString("updated_at").ifEmpty { obj.optString("published_at") }
-                        val pInfo = packageManager.getPackageInfo(packageName, 0)
-                        val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-                            timeZone = java.util.TimeZone.getTimeZone("UTC")
-                        }
-                        val installedIsoUtc = sdf.format(java.util.Date(pInfo.lastUpdateTime + 120_000L))
-                        var apkLink = ""
-                        val assets = obj.optJSONArray("assets")
-                        if (assets != null) {
-                            for (i in 0 until assets.length()) {
-                                val dl = assets.getJSONObject(i).optString("browser_download_url")
-                                if (dl.endsWith(".apk")) { apkLink = dl; break }
-                            }
-                        }
-                        val needsUpdate = false
+                    val u = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis())
+                val c = (u.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                }
+                if (c.responseCode in 200..299) {
+                    val obj = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    val remoteVer = obj.optLong("versionCode", 0L)
+                    val apkLink = obj.optString("url", "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk")
+                    val pInfo = packageManager.getPackageInfo(packageName, 0)
+                    val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
+                    val needsUpdate = remoteVer > currentCode
                         if (needsUpdate && apkLink.startsWith("http")) {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -330,7 +317,7 @@ class StreamXGateActivity : Activity() {
                                 box.setOnDismissListener {
                                     if (!isFinishing && !isDestroyed) {
                                         window?.decorView?.postDelayed({
-                                            try { if (!isFinishing && !isDestroyed) streamxShowUpdateIfNewer(box) } catch (_: Throwable) {}
+                                            try { if (!isFinishing && !isDestroyed) box.show() } catch (_: Throwable) {}
                                         }, 600L)
                                     }
                                 }
@@ -1130,18 +1117,4 @@ class StreamXGateActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
-}
-
-private fun android.app.Activity.streamxShowUpdateIfNewer(dlg: android.app.AlertDialog) {
-    Thread {
-        try {
-            val pi = packageManager.getPackageInfo(packageName, 0)
-            val curV = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
-            val js = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis()).readText()
-            val remV = Regex("""\x22versionCode\x22\s*:\s*(\d+)""").find(js)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-            if (remV > curV) {
-                runOnUiThread { if (!isFinishing) dlg.show() }
-            }
-        } catch (_: Throwable) {}
-    }.start()
 }
