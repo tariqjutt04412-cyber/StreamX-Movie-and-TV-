@@ -964,7 +964,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                                     .setTitle("📡 Live TV 2 — تمام لائیو چینل پلگ انز")
                                     .setItems(names) { _, which ->
                                         val chosen = liveApis[which]
-                                        com.lagradost.cloudstream3.AcraApplication.setKey("home_api_used", chosen.name); homeViewModel.loadAndCancel(chosen.name)
+                                        com.lagradost.cloudstream3.CloudStreamApp.setKey("home_api_used", chosen.name); homeViewModel.loadAndCancel(chosen.name)
                                         try {
                                             val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
                                             val b = android.os.Bundle().apply { putString("search", chosen.name) }
@@ -1028,7 +1028,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                                     .setTitle("🔞 18+ Section")
                                     .setItems(names) { _, which ->
                                         val chosen = nsfwApis[which]
-                                        com.lagradost.cloudstream3.AcraApplication.setKey("home_api_used", chosen.name); homeViewModel.loadAndCancel(chosen.name)
+                                        com.lagradost.cloudstream3.CloudStreamApp.setKey("home_api_used", chosen.name); homeViewModel.loadAndCancel(chosen.name)
                                         try {
                                             val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
                                             val b = android.os.Bundle().apply { putString("search", chosen.name) }

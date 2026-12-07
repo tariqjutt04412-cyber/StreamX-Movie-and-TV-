@@ -2024,12 +2024,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     com.lagradost.cloudstream3.TvType.AsianDrama.name,
                     com.lagradost.cloudstream3.TvType.Documentary.name
                 )
-                com.lagradost.cloudstream3.AcraApplication.setKey("home_type_list", cleanHomeTypes.toList())
+                com.lagradost.cloudstream3.CloudStreamApp.setKey("home_type_list", cleanHomeTypes.toList())
                 var streamxResetTrappedLiveHome = true
                 if (streamxResetTrappedLiveHome) {
-                    val curApi = com.lagradost.cloudstream3.AcraApplication.getKey<String>("home_api_used") ?: ""
+                    val curApi = com.lagradost.cloudstream3.CloudStreamApp.getKey<String>("home_api_used") ?: ""
                     if (curApi.contains("tv", ignoreCase = true) || curApi.contains("live", ignoreCase = true) || curApi.contains("iptv", ignoreCase = true)) {
-                        com.lagradost.cloudstream3.AcraApplication.removeKey("home_api_used")
+                        com.lagradost.cloudstream3.CloudStreamApp.setKey("home_api_used", "")
                     }
                 }
             } catch (_: Throwable) {}
