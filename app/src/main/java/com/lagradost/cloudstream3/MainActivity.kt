@@ -648,6 +648,30 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onResume() {
+        var streamxFastClientApplied = true
+        if (streamxFastClientApplied) {
+            try {
+                com.lagradost.cloudstream3.app.baseClient = com.lagradost.cloudstream3.app.baseClient.newBuilder()
+                    .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .writeTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+            } catch (_: Throwable) {}
+            Thread {
+                try {
+                    val sp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                    val uid = sp.getString("user_id", "") ?: ""
+                    val dbBase = "https://streamx-prime-default-rtdb.firebaseio.com"
+                    val pubUrl = java.net.URL("$dbBase/app_settings/public/allow18Plus.json").readText().trim()
+                    val usrUrl = if (uid.isNotEmpty()) java.net.URL("$dbBase/users/$uid/allow18Plus.json").readText().trim() else "null"
+                    val allow = (usrUrl == "true") || (usrUrl == "null" && pubUrl == "true")
+                    sp.edit().putBoolean("allow18Plus", allow).apply()
+                    android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                        .edit().putBoolean("enable_nsfw", allow).apply()
+                } catch (_: Throwable) {}
+            }.start()
+        }
+
         try {
             val prefs = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
             val now = System.currentTimeMillis()

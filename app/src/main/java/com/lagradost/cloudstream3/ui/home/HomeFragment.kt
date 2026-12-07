@@ -821,6 +821,20 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 } catch (_: Throwable) {}
             }, 900L)
         }
+        var streamxCleanCategoryFilter = true
+        if (streamxCleanCategoryFilter) {
+            try {
+                val allow18 = requireContext().getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("allow18Plus", false)
+                if (!allow18) {
+                    com.lagradost.cloudstream3.APIHolder.apis.removeAll { api ->
+                        api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
+                        api.name.contains("18+", ignoreCase = true) ||
+                        api.name.contains("Adult", ignoreCase = true)
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
         var streamxFeaturedCarouselAdded = true
         if (streamxFeaturedCarouselAdded) {
             view?.post {
