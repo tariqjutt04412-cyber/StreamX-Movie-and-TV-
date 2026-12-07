@@ -232,7 +232,7 @@ class StreamXGateActivity : Activity() {
                                 if (dl.endsWith(".apk")) { apkLink = dl; break }
                             }
                         }
-                        val needsUpdate = tag > currentCode
+                        val needsUpdate = false
                         if (needsUpdate && apkLink.startsWith("http")) {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread

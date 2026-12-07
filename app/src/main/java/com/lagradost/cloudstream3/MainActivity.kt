@@ -669,7 +669,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             val pInfo = packageManager.getPackageInfo(packageName, 0)
                             val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                             val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-                            val needsUpdate = remoteVer > currentVer
+                            val needsUpdate = (remoteVer > currentVer) && (prefs.getLong("dismissed_ver", 0L) < remoteVer)
                             if (needsUpdate) {
                                 runOnUiThread {
                                     if (isFinishing || isDestroyed) return@runOnUiThread
@@ -684,7 +684,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                                         val btn = box.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
                                         btn.setOnClickListener {
                                             btn.isEnabled = false
-                                            btn.text = "ڈاؤن لوڈ ہو رہا ہے... 0%"
+                                            prefs.edit().putLong("dismissed_ver", remoteVer).apply(); btn.text = "ڈاؤن لوڈ ہو رہا ہے... 0%"
                                             Thread {
                                                 try {
                                                     val outFile = java.io.File(externalCacheDir ?: cacheDir, "StreamX_Update.apk")
