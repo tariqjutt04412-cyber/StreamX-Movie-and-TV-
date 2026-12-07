@@ -648,6 +648,50 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onResume() {
+        var streamxResumeUpdateCheck = true
+        if (streamxResumeUpdateCheck) {
+            val spUpd = getSharedPreferences("streamx_upd_prefs", android.content.Context.MODE_PRIVATE)
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - spUpd.getLong("last_chk", 0L) > 8000L) {
+                spUpd.edit().putLong("last_chk", nowMs).apply()
+                Thread {
+                    try {
+                        val pInfo = packageManager.getPackageInfo(packageName, 0)
+                        val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
+                        val atomUrl = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases.atom?t=$nowMs"
+                        val conn = (java.net.URL(atomUrl).openConnection() as java.net.HttpURLConnection).apply {
+                            connectTimeout = 7000
+                            readTimeout = 7000
+                            setRequestProperty("Cache-Control", "no-cache")
+                        }
+                        val xml = conn.inputStream.bufferedReader().readText()
+                        val titles = Regex("<title>([^<]+)</title>").findAll(xml).drop(1).mapNotNull {
+                            it.groupValues[1].filter { ch -> ch.isDigit() }.toLongOrNull()
+                        }.toList()
+                        val remoteVer = titles.maxOrNull() ?: 0L
+                        if (remoteVer > currentVer) {
+                            val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
+                            runOnUiThread {
+                                if (!isFinishing && window.decorView.findViewWithTag<android.view.View>("streamx_force_upd") == null) {
+                                    val dlg = android.app.AlertDialog.Builder(this)
+                                        .setTitle("نئی StreamX اپڈیٹ دستیاب ہے (v$remoteVer)")
+                                        .setMessage("نئے فیچرز، تیز رفتار سرورز اور ایڈمن کنٹرول فعال کرنے کے لیے ابھی اپڈیٹ انسٹال کریں۔")
+                                        .setCancelable(false)
+                                        .setPositiveButton("Update Now") { _, _ ->
+                                            try {
+                                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(apkLink)))
+                                            } catch (_: Throwable) {}
+                                        }
+                                        .create()
+                                    dlg.show()
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }.start()
+            }
+        }
+
         var streamxFastClientApplied = true
         if (streamxFastClientApplied) {
             try {

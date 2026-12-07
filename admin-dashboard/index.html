@@ -61,4 +61,48 @@ window.toggleStreamX18Plus = function(uid, enabled) {
     });
   }
 };
-</script></body></html>
+</script>
+<script>
+// StreamX Per-User Individual 18+ ON/OFF Button Injector
+(function() {
+  var streamxPerUser18Observer = true;
+  if (!streamxPerUser18Observer) return;
+  function attachPerUser18Buttons() {
+    if (typeof firebase === 'undefined' || !firebase.database) return;
+    firebase.database().ref('users').on('value', function(snap) {
+      var users = snap.val() || {};
+      Object.keys(users).forEach(function(uid) {
+        var u = users[uid] || {};
+        var allowed = !!u.allow18Plus;
+        // Find any row/card containing this uid or username
+        var candidates = document.querySelectorAll('tr, .user-card, .card, li, div[data-uid]');
+        candidates.forEach(function(el) {
+          if (el.innerText && (el.innerText.indexOf(uid) !== -1 || (u.username && el.innerText.indexOf(u.username) !== -1))) {
+            if (el.children.length > 0 && el.innerText.length < 600) {
+              var btnId = 'btn18_' + uid;
+              var existing = el.querySelector('#' + btnId);
+              if (!existing) {
+                var btn = document.createElement('button');
+                btn.id = btnId;
+                btn.type = 'button';
+                btn.style.cssText = 'margin:4px 6px;padding:5px 10px;border-radius:8px;border:none;font-weight:bold;font-size:12px;cursor:pointer;';
+                btn.onclick = function(e) {
+                  e.stopPropagation();
+                  firebase.database().ref('users/' + uid + '/allow18Plus').set(!allowed);
+                };
+                el.appendChild(btn);
+                existing = btn;
+              }
+              existing.textContent = allowed ? '🔞 18+: ON (بند کریں)' : '🔞 18+: OFF (آن کریں)';
+              existing.style.background = allowed ? '#22c55e' : '#374151';
+              existing.style.color = allowed ? '#000' : '#f9fafb';
+            }
+          }
+        });
+      });
+    });
+  }
+  setInterval(attachPerUser18Buttons, 2000);
+})();
+</script>
+</body></html>

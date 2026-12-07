@@ -33,7 +33,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Sync Version Code Before Build
         run: |
-          VER_NUM=$(( $(date +%s) / 60 ))
+          VER_NUM=$(( 30000000 + ($(date +%s) - 1796000000) / 60 ))
           echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
           echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
           sed -i "s/versionCode = 30000000/versionCode = $VER_NUM/g" app/build.gradle.kts
@@ -55,7 +55,7 @@ jobs:
 
       - name: Generate Numeric Release Tag
         run: |
-          VER_NUM=$(( $(date +%s) / 60 ))
+          VER_NUM=$(( 30000000 + ($(date +%s) - 1796000000) / 60 ))
           echo "VER_NUM=$VER_NUM" >> $GITHUB_ENV
           echo "VER_TAG=v$VER_NUM" >> $GITHUB_ENV
 
