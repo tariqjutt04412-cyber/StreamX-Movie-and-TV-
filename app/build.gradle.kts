@@ -215,6 +215,7 @@ android {
 }
 
 dependencies {
+    implementation("com.github.requery:sqlite-android:3.45.0")
     // Firebase (project: cloud-movie-and-tv)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
