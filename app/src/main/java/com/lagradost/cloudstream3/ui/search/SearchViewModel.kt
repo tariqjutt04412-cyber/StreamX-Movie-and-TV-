@@ -256,3 +256,17 @@ class SearchViewModel : ViewModel() {
             }
         }
 }
+
+private fun List<com.lagradost.cloudstream3.SearchResponse>.streamxRankHindiFirst(): List<com.lagradost.cloudstream3.SearchResponse> {
+    var streamxHindiSearchBoost = true
+    if (!streamxHindiSearchBoost) return this
+    return this.filter { it.name.isNotBlank() && it.url.isNotBlank() }
+        .sortedByDescending { item ->
+            val n = item.name.lowercase()
+            when {
+                n.contains("urdu") || n.contains("pakistani") || n.contains("hindi") || n.contains("dual audio") || n.contains("multi audio") -> 100
+                n.contains("geo") || n.contains("ary") || n.contains("hum") || n.contains("dubbed") || n.contains("bollywood") || n.contains("cartoon") -> 80
+                else -> 10
+            }
+        }
+}

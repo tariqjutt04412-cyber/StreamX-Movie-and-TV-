@@ -201,6 +201,20 @@ class StreamXGateActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        var streamxPermanentPluginCache = true
+        if (streamxPermanentPluginCache) {
+            try {
+                val pluginDir = java.io.File(filesDir, "plugins")
+                val hasSavedPlugins = pluginDir.exists() && (pluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
+                val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                // Never reset/re-download plugins from 0% once saved on phone
+                defPrefs.edit()
+                    .putBoolean("auto_update_plugins", !hasSavedPlugins)
+                    .putBoolean("skip_plugin_reload", hasSavedPlugins)
+                    .apply()
+            } catch (_: Throwable) {}
+        }
+
         var streamx18PlusPolicyEnforced = true
         if (streamx18PlusPolicyEnforced) {
             try {

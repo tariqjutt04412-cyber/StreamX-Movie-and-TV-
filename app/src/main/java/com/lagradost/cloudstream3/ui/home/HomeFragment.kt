@@ -821,6 +821,229 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 } catch (_: Throwable) {}
             }, 900L)
         }
+        var streamxCleanStaticHeaderBanner = true
+        if (streamxCleanStaticHeaderBanner) {
+            view?.post {
+                try {
+                    val rootVg = view as? android.view.ViewGroup ?: return@post
+                    if (rootVg.tag == "streamx_clean_banner_v2") return@post
+                    rootVg.tag = "streamx_clean_banner_v2"
+
+                    fun findMainPoster(vg: android.view.ViewGroup): Pair<android.widget.ImageView?, android.widget.TextView?> {
+                        var poster: android.widget.ImageView? = null
+                        var title: android.widget.TextView? = null
+                        for (i in 0 until vg.childCount) {
+                            val ch = vg.getChildAt(i)
+                            val idName = try { resources.getResourceEntryName(ch.id) } catch (_: Throwable) { "" }
+                            if (ch is android.widget.ImageView && idName.contains("poster")) poster = ch
+                            if (ch is android.widget.TextView && (idName.contains("title") || idName.contains("name"))) title = ch
+                            if (ch is android.view.ViewGroup && (poster == null || title == null)) {
+                                val sub = findMainPoster(ch)
+                                if (poster == null) poster = sub.first
+                                if (title == null) title = sub.second
+                            }
+                        }
+                        return Pair(poster, title)
+                    }
+
+                    val featured = listOf(
+                        Pair("Pushpa 2: The Rule (Hindi HD)", "https://image.tmdb.org/t/p/w780/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg"),
+                        Pair("Chhaava (2025 Hindi Full HD)", "https://image.tmdb.org/t/p/w780/417tYZ4XUyJrtyZXj7HpvWf1E8f.jpg"),
+                        Pair("Kalki 2898 AD (Hindi Dubbed)", "https://image.tmdb.org/t/p/w780/rstcAnBeTkNQLoWB0tZR6JtIZso.jpg"),
+                        Pair("Stree 2 (Bollywood Hindi HD)", "https://image.tmdb.org/t/p/w780/e807jDKiFcntZS32ze88X6I96Un.jpg"),
+                        Pair("Jawan (Hindi Extended Cut)", "https://image.tmdb.org/t/p/w780/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg")
+                    )
+
+                    val (posterIv, titleTv) = findMainPoster(rootVg)
+                    if (posterIv != null) {
+                        var idx = 0
+                        fun applySlide(i: Int) {
+                            val item = featured[i]
+                            titleTv?.text = item.first
+                            Thread {
+                                try {
+                                    val conn = (java.net.URL(item.second).openConnection() as java.net.HttpURLConnection).apply {
+                                        connectTimeout = 5000
+                                        readTimeout = 5000
+                                    }
+                                    val bmp = android.graphics.BitmapFactory.decodeStream(conn.inputStream)
+                                    if (bmp != null && isAdded) {
+                                        posterIv.post { posterIv.setImageBitmap(bmp) }
+                                    }
+                                } catch (_: Throwable) {}
+                            }.start()
+                        }
+                        applySlide(0)
+
+                        posterIv.setOnLongClickListener {
+                            val q = featured[idx].first.substringBefore(" (").trim()
+                            android.widget.Toast.makeText(requireContext(), "🎬 ٹریلر پری ویو: $q", android.widget.Toast.LENGTH_SHORT).show()
+                            startActivity(android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://m.youtube.com/results?search_query=" + android.net.Uri.encode("$q official hindi trailer"))
+                            ))
+                            true
+                        }
+
+                        // Gentle 6-second cycle that cleanly stops when leaving HomeFragment (ZERO millisecond flicker)
+                        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                        val task = object : Runnable {
+                            override fun run() {
+                                if (isAdded && view != null && posterIv.isAttachedToWindow) {
+                                    idx = (idx + 1) % featured.size
+                                    applySlide(idx)
+                                    handler.postDelayed(this, 6000L)
+                                }
+                            }
+                        }
+                        handler.postDelayed(task, 6000L)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+        var streamxLiveTv2PluginsHub = true
+        if (streamxLiveTv2PluginsHub) {
+            view?.post {
+                try {
+                    val rootVg = view as? android.view.ViewGroup ?: return@post
+                    if (rootVg.findViewWithTag<android.view.View>("streamx_livetv2_btn") != null) return@post
+                    val ctx = requireContext()
+                    val density = resources.displayMetrics.density
+                    fun dp(v: Int) = (v * density).toInt()
+
+                    val live2Btn = android.widget.TextView(ctx).apply {
+                        tag = "streamx_livetv2_btn"
+                        text = "📡 Live TV 2 (Plugins)"
+                        setTextColor(0xFFFFFFFF.toInt())
+                        textSize = 12.5f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                        setPadding(dp(14), dp(9), dp(14), dp(9))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF111827.toInt())
+                            cornerRadius = dp(22).toFloat()
+                            setStroke(dp(1), 0xFF22C55E.toInt())
+                        }
+                        elevation = dp(8).toFloat()
+                        layoutParams = android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
+                            leftMargin = dp(14)
+                            bottomMargin = dp(74)
+                        }
+                    }
+
+                    live2Btn.setOnClickListener {
+                        try {
+                            val liveApis = com.lagradost.cloudstream3.APIHolder.apis.filter { api ->
+                                !api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) && (
+                                    api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Live) ||
+                                    api.name.contains("tv", ignoreCase = true) ||
+                                    api.name.contains("live", ignoreCase = true) ||
+                                    api.name.contains("iptv", ignoreCase = true) ||
+                                    api.name.contains("channel", ignoreCase = true) ||
+                                    api.name.contains("pakistan", ignoreCase = true) ||
+                                    api.name.contains("sports", ignoreCase = true)
+                                )
+                            }.sortedByDescending { api ->
+                                val n = api.name.lowercase()
+                                when {
+                                    n.contains("pakistan") || n.contains("pk") || n.contains("urdu") -> 100
+                                    n.contains("hindi") || n.contains("india") -> 85
+                                    n.contains("live") || n.contains("tv") -> 60
+                                    else -> 20
+                                }
+                            }
+
+                            if (liveApis.isEmpty()) {
+                                android.widget.Toast.makeText(ctx, "لائیو ٹی وی پلگ انز لوڈ ہو رہے ہیں، چند سیکنڈ بعد دوبارہ دبائیں", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                val names = liveApis.map { "📺 ${it.name} (${it.lang.uppercase()})" }.toTypedArray()
+                                android.app.AlertDialog.Builder(ctx)
+                                    .setTitle("📡 Live TV 2 — تمام لائیو چینل پلگ انز")
+                                    .setItems(names) { _, which ->
+                                        val chosen = liveApis[which]
+                                        com.lagradost.cloudstream3.utils.DataStoreHelper.setKey("home_api_used", chosen.name)
+                                        try {
+                                            val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
+                                            val b = android.os.Bundle().apply { putString("search", chosen.name) }
+                                            nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
+                                        } catch (_: Throwable) {}
+                                    }
+                                    .setNegativeButton("بند کریں", null)
+                                    .show()
+                            }
+                        } catch (_: Throwable) {}
+                    }
+
+                    rootVg.addView(live2Btn)
+
+                    // Fixed-slot 18+ button: Appears ONLY when Admin enables allow18Plus; never shifts Auto (All) or Live TV order
+                    var streamxFixed18PlusSlotBtn = true
+                    if (streamxFixed18PlusSlotBtn && rootVg.findViewWithTag<android.view.View>("streamx_18plus_slot_btn") == null) {
+                        val allow18 = ctx.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                            .getBoolean("allow18Plus", false)
+                        val adultSlotBtn = android.widget.TextView(ctx).apply {
+                            tag = "streamx_18plus_slot_btn"
+                            text = "🔞 18+"
+                            setTextColor(0xFFFFFFFF.toInt())
+                            textSize = 12.5f
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                            setPadding(dp(14), dp(9), dp(14), dp(9))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(0xFF7F1D1D.toInt())
+                                cornerRadius = dp(22).toFloat()
+                                setStroke(dp(1), 0xFFEF4444.toInt())
+                            }
+                            elevation = dp(8).toFloat()
+                            visibility = if (allow18) android.view.View.VISIBLE else android.view.View.GONE
+                            layoutParams = android.widget.FrameLayout.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply {
+                                gravity = android.view.Gravity.BOTTOM or android.view.Gravity.START
+                                leftMargin = dp(14)
+                                bottomMargin = dp(116)
+                            }
+                        }
+
+                        adultSlotBtn.setOnClickListener {
+                            val stillAllowed = ctx.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                                .getBoolean("allow18Plus", false)
+                            if (!stillAllowed) {
+                                adultSlotBtn.visibility = android.view.View.GONE
+                                return@setOnClickListener
+                            }
+                            val nsfwApis = com.lagradost.cloudstream3.APIHolder.apis.filter { api ->
+                                api.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
+                                api.name.contains("18+", ignoreCase = true) ||
+                                api.name.contains("Adult", ignoreCase = true)
+                            }
+                            if (nsfwApis.isEmpty()) {
+                                android.widget.Toast.makeText(ctx, "18+ سیکشن فعال ہے — سرچ میں تلاش کریں", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                val names = nsfwApis.map { "🔞 ${it.name}" }.toTypedArray()
+                                android.app.AlertDialog.Builder(ctx)
+                                    .setTitle("🔞 18+ Section")
+                                    .setItems(names) { _, which ->
+                                        val chosen = nsfwApis[which]
+                                        com.lagradost.cloudstream3.utils.DataStoreHelper.setKey("home_api_used", chosen.name)
+                                        try {
+                                            val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
+                                            val b = android.os.Bundle().apply { putString("search", chosen.name) }
+                                            nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
+                                        } catch (_: Throwable) {}
+                                    }
+                                    .setNegativeButton("بند کریں", null)
+                                    .show()
+                            }
+                        }
+                        rootVg.addView(adultSlotBtn)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
         homeMasterRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (isLayout(PHONE)) {

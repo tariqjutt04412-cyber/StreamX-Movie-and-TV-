@@ -2004,6 +2004,83 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        var streamxStrictCategorySeparation = true
+        if (streamxStrictCategorySeparation) {
+            try {
+                val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                // Urdu & Hindi first in language preferences
+                val langs = linkedSetOf("ur", "hi", "pk", "en", "ta", "te")
+                val existingLangs = defPrefs.getStringSet("provider_lang", emptySet()) ?: emptySet()
+                langs.addAll(existingLangs)
+                defPrefs.edit().putStringSet("provider_lang", langs).apply()
+
+                // Keep main Home screen clean: ONLY Movies, Dramas/Series, Anime & Cartoons (exclude Live & NSFW)
+                val cleanHomeTypes = setOf(
+                    com.lagradost.cloudstream3.TvType.Movie.name,
+                    com.lagradost.cloudstream3.TvType.TvSeries.name,
+                    com.lagradost.cloudstream3.TvType.Anime.name,
+                    com.lagradost.cloudstream3.TvType.AnimeMovie.name,
+                    com.lagradost.cloudstream3.TvType.Cartoon.name,
+                    com.lagradost.cloudstream3.TvType.AsianDrama.name,
+                    com.lagradost.cloudstream3.TvType.Documentary.name
+                )
+                com.lagradost.cloudstream3.utils.DataStoreHelper.setKey("home_type_list", cleanHomeTypes.toList())
+            } catch (_: Throwable) {}
+        }
+        var streamxSpeedAndHindiPriority = true
+        if (streamxSpeedAndHindiPriority) {
+            try {
+                // Fast pooled HTTP client so videos start immediately without slow buffering
+                val fastPool = okhttp3.ConnectionPool(10, 5, java.util.concurrent.TimeUnit.MINUTES)
+                com.lagradost.cloudstream3.app.baseClient = com.lagradost.cloudstream3.app.baseClient.newBuilder()
+                    .connectionPool(fastPool)
+                    .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    .writeTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(true)
+                    .addInterceptor { chain ->
+                        val req = chain.request()
+                        val host = req.url.host.lowercase()
+                        val blocked = listOf("doubleclick.net", "googlesyndication.com", "adservice.google", "adsterra", "popads", "popcash", "propellerads", "exoclick", "trafficjunky", "juicyads", "yandex.ru/ads", "applovin", "unityads", "ironsrc")
+                        if (blocked.any { host.contains(it) }) {
+                            okhttp3.Response.Builder()
+                                .request(req)
+                                .protocol(okhttp3.Protocol.HTTP_1_1)
+                                .code(204)
+                                .message("Blocked Ad")
+                                .body(okhttp3.ResponseBody.create(null, ByteArray(0)))
+                                .build()
+                        } else {
+                            chain.proceed(req)
+                        }
+                    }
+                    .build()
+
+                // Prefer clean Hindi / Multi-Audio / Indian Live TV & Cartoons first
+                val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                val savedLangs = defPrefs.getStringSet("provider_lang", emptySet()) ?: emptySet()
+                if (savedLangs.isEmpty() || !savedLangs.contains("hi")) {
+                    val langs = mutableSetOf("hi", "en", "ta", "te", "ur")
+                    langs.addAll(savedLangs)
+                    defPrefs.edit().putStringSet("provider_lang", langs).apply()
+                }
+            } catch (_: Throwable) {}
+        }
+
+        var streamxPermanentPluginCache = true
+        if (streamxPermanentPluginCache) {
+            try {
+                val pluginDir = java.io.File(filesDir, "plugins")
+                val hasSavedPlugins = pluginDir.exists() && (pluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
+                val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                // Never reset/re-download plugins from 0% once saved on phone
+                defPrefs.edit()
+                    .putBoolean("auto_update_plugins", !hasSavedPlugins)
+                    .putBoolean("skip_plugin_reload", hasSavedPlugins)
+                    .apply()
+            } catch (_: Throwable) {}
+        }
+
         app.initClient(this, ignoreSSL = false)
         @OptIn(UnsafeSSL::class)
         insecureApp.initClient(this, ignoreSSL = true)
