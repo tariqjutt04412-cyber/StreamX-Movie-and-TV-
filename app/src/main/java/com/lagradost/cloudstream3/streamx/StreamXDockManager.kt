@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.CloudStreamApp
+import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
@@ -222,6 +223,7 @@ object StreamXDockManager {
             .putString("home_mode", newMode)
             .putBoolean("adult_mode", newMode == "ADULT")
             .apply()
+        DataStoreHelper.currentHomePage = apiTarget
         Toast.makeText(activity, "Switched to $label", Toast.LENGTH_SHORT).show()
         MainActivity.reloadHomeEvent.invoke(true)
     }

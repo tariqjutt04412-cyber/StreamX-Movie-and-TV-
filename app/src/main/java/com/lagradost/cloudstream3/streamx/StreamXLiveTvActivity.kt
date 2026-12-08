@@ -443,9 +443,9 @@ private fun loadAllIptvSources() {
             }
 
             val priorityPlaylists = listOf(
-                "https://iptv-org.github.io/iptv/countries/pk.m3u" to "Pakistan",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/pk.m3u" to "Pakistan",
                 "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/pk.m3u" to "Pakistan",
-                "https://iptv-org.github.io/iptv/languages/urd.m3u" to "Pakistan"
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/languages/urd.m3u" to "Pakistan"
             )
             for ((url, country) in priorityPlaylists) {
                 loaded.addAll(parseM3uPlaylistSuspend(url, country))
@@ -464,12 +464,12 @@ private fun loadAllIptvSources() {
             }
 
             val otherPlaylists = listOf(
-                "https://iptv-org.github.io/iptv/countries/in.m3u" to "India",
-                "https://iptv-org.github.io/iptv/countries/uk.m3u" to "UK",
-                "https://iptv-org.github.io/iptv/countries/us.m3u" to "USA",
-                "https://iptv-org.github.io/iptv/countries/ae.m3u" to "UAE",
-                "https://iptv-org.github.io/iptv/countries/sa.m3u" to "Saudi Arabia",
-                "https://iptv-org.github.io/iptv/categories/sports.m3u" to "All"
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/in.m3u" to "India",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/uk.m3u" to "UK",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/us.m3u" to "USA",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/ae.m3u" to "UAE",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/countries/sa.m3u" to "Saudi Arabia",
+                "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/categories/sports.m3u" to "All"
             )
             for ((url, country) in otherPlaylists) {
                 loaded.addAll(parseM3uPlaylistSuspend(url, country))
