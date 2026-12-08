@@ -2291,7 +2291,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             0
                         )
                     ) ?: AutoDownloadMode.Disable
-                    if (autoDownloadPlugin != AutoDownloadMode.Disable) {
+                    val hasLocalPluginsAlready = try { PluginManager.getPluginsLocal().isNotEmpty() } catch (_: Throwable) { false }
+                        if (autoDownloadPlugin != AutoDownloadMode.Disable && !hasLocalPluginsAlready) {
                         PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_downloadNotExistingPluginsAndLoad(
                             this@MainActivity,
                             autoDownloadPlugin
