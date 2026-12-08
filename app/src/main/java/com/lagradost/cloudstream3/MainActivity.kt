@@ -682,7 +682,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
                         val remoteVer = maxOf(fbVer, ghVer)
                         val apkLink = if (fbUrl.startsWith("http")) fbUrl else "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-                        if (remoteVer > currentVer) {
+                        if (false) {
                             runOnUiThread {
                                 if (!isFinishing) {
                                     val dlg = android.app.AlertDialog.Builder(this)
@@ -748,7 +748,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             val pInfo = packageManager.getPackageInfo(packageName, 0)
                             val currentVer = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                             val apkLink = "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-                            val needsUpdate = remoteVer > currentVer
+                            val needsUpdate = false
                             if (needsUpdate) {
                                 runOnUiThread {
                                     if (isFinishing || isDestroyed) return@runOnUiThread
