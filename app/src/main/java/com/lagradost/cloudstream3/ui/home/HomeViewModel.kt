@@ -549,7 +549,7 @@ class HomeViewModel : ViewModel() {
         val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
             aggregatedHomePages.isNotEmpty() -> Resource.Success(
                 aggregatedHomePages.sortedByDescending { row ->
-                    val t = row.title.lowercase()
+                    val t = row.items.joinToString(" ") { it.name }.lowercase()
                     when {
                         listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood").any { t.contains(it) } -> 100
                         listOf("trending", "popular", "latest", "4k", "movie").any { t.contains(it) } -> 60
