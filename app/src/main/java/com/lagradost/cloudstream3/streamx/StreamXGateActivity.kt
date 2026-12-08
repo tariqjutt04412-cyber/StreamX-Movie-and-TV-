@@ -243,7 +243,7 @@ class StreamXGateActivity : Activity() {
                     val apkLink = obj.optString("url", "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk")
                     val pInfo = packageManager.getPackageInfo(packageName, 0)
                     val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                    val needsUpdate = remoteVer > currentCode
+                    val needsUpdate = false
                         if (needsUpdate && apkLink.startsWith("http")) {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
