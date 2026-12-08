@@ -64,9 +64,9 @@ private fun saveStreamXDiskCache(ctx: android.content.Context?, mode: String, ma
     if (ctx == null || map.isEmpty()) return
     try {
         val root = org.json.JSONArray()
-        for ((_, sec) in map.entries.take(30)) {
+        for ((_, sec) in map.entries.take(60)) {
             val itemsArr = org.json.JSONArray()
-            for (item in sec.list.list.take(25)) {
+            for (item in sec.list.list.take(60)) {
                 itemsArr.put(org.json.JSONObject().apply {
                     put("name", item.name)
                     put("url", item.url)
@@ -477,7 +477,7 @@ class HomeViewModel : ViewModel() {
                 else -> 10
             }
         }
-        val batchSize = 6
+        val batchSize = 12
         val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
             (prefs?.getInt("loaded_provider_count", batchSize) ?: batchSize).coerceAtMost(sortedModeApis.size)
         } else 0
@@ -527,7 +527,7 @@ class HomeViewModel : ViewModel() {
                 pool.submit {
                     val res = try {
                         kotlinx.coroutines.runBlocking {
-                            kotlinx.coroutines.withTimeoutOrNull(3500L) {
+                            kotlinx.coroutines.withTimeoutOrNull(2200L) {
                                 providerRepo.getMainPage(1, null)
                             }
                         }
@@ -645,7 +645,7 @@ class HomeViewModel : ViewModel() {
                     list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
                 }
                 else -> list.copy(list = familySafeList)
-            }.copy(list = familySafeList)
+            }
                         val filteredList = context?.filterHomePageListByFilmQuality(modeFilteredList) ?: modeFilteredList
                             val dedupedItems = filteredList.list.filter { item ->
                                 val normTitle = item.name.trim().lowercase()

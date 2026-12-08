@@ -229,7 +229,7 @@ class StreamXGateActivity : Activity() {
         var streamxFrontUpdateChecked = false
         if (!streamxFrontUpdateChecked) {
             streamxFrontUpdateChecked = true
-            if (false) Thread {
+            if (true) Thread {
                 try {
                     val u = java.net.URL("https://cloud-movie-and-tv-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis())
                 val c = (u.openConnection() as java.net.HttpURLConnection).apply {
@@ -243,7 +243,7 @@ class StreamXGateActivity : Activity() {
                     val apkLink = obj.optString("url", "https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk")
                     val pInfo = packageManager.getPackageInfo(packageName, 0)
                     val currentCode = if (android.os.Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                    val needsUpdate = false
+                    val needsUpdate = remoteVer > currentCode
                         if (needsUpdate && apkLink.startsWith("http")) {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -491,7 +491,7 @@ class StreamXGateActivity : Activity() {
     private fun base(title: String, subtitle: String): LinearLayout {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(22))
+            setPadding(dp(10), dp(14), dp(10), dp(14))
             setBackgroundColor(bg)
         }
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -558,7 +558,7 @@ class StreamXGateActivity : Activity() {
         outer.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         outer.addView(brand, matchWrap())
         outer.addView(tagline, matchWrap())
-        outer.addView(card, matchWrap())
+        outer.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(6), 0, dp(6)) })
 
         val footer = TextView(this).apply {
             text = "Downloads save directly to Phone Storage › Downloads › StreamX"
@@ -892,7 +892,7 @@ class StreamXGateActivity : Activity() {
                         }
                         sdf.format(java.util.Date(packageManager.getPackageInfo(packageName, 0).lastUpdateTime + 120_000L))
                     } catch (_: Throwable) { "" }
-                    val hasNewerRelease = false
+                    val hasNewerRelease = tag > currentCode
                     if (hasNewerRelease && apkLink.startsWith("http")) {
                         runOnUiThread {
                             val updateDialog = android.app.AlertDialog.Builder(this)
@@ -1050,16 +1050,48 @@ class StreamXGateActivity : Activity() {
         }
     }
 
+    private fun makeEyeIcon(visible: Boolean): android.graphics.drawable.BitmapDrawable {
+        val sz = dp(24)
+        val bmp = android.graphics.Bitmap.createBitmap(sz, sz, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 215, 0)
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+        }
+        c.drawOval(android.graphics.RectF(dp(2).toFloat(), dp(6).toFloat(), (sz - dp(2)).toFloat(), (sz - dp(6)).toFloat()), p)
+        p.style = android.graphics.Paint.Style.FILL
+        c.drawCircle(sz / 2f, sz / 2f, dp(3).toFloat(), p)
+        if (!visible) {
+            c.drawLine(dp(3).toFloat(), (sz - dp(3)).toFloat(), (sz - dp(3)).toFloat(), dp(3).toFloat(), p)
+        }
+        return android.graphics.drawable.BitmapDrawable(resources, bmp)
+    }
+
     private fun field(hintText: String, secret: Boolean): EditText = EditText(this).apply {
         hint = hintText
-        setHintTextColor(Color.rgb(130, 145, 170))
+        setHintTextColor(Color.rgb(165, 170, 185))
         setTextColor(Color.WHITE)
-        textSize = 14f
+        textSize = 15f
         setSingleLine(true)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         background = roundBox(inputBg, borderCol, 14)
-        if (secret) inputType = 129
-        else if (hintText.contains("Email")) inputType = 33
+        if (secret) {
+            inputType = 129
+            var isShown = false
+            setCompoundDrawablesWithIntrinsicBounds(null, null, makeEyeIcon(false), null)
+            compoundDrawablePadding = dp(10)
+            setOnTouchListener { _, event ->
+                if (event.action == android.view.MotionEvent.ACTION_UP && event.rawX >= (right - compoundPaddingRight - dp(24))) {
+                    isShown = !isShown
+                    val pos = selectionEnd
+                    inputType = if (isShown) 145 else 129
+                    setCompoundDrawablesWithIntrinsicBounds(null, null, makeEyeIcon(isShown), null)
+                    if (pos >= 0) setSelection(pos)
+                    true
+                } else false
+            }
+        } else if (hintText.contains("Email")) inputType = 33
     }
 
     private fun button(textValue: String, btnColor: Int, action: () -> Unit): Button = Button(this).apply {

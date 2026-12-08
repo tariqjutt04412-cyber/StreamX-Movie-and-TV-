@@ -1519,7 +1519,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     gravity = android.view.Gravity.CENTER
                 }
                 val msgTv = android.widget.TextView(this).apply {
-                    text = "براہِ کرم تھوڑا انتظار کریں…\nاس وقت تمام موویز، ڈرامہ اور 18+ پلگ انز انسٹال ہو رہے ہیں۔\nیہ سیٹ اپ صرف پہلی بار ہو رہا ہے، دوبارہ کبھی لوڈنگ نہیں ہوگی۔"
+                    text = "براہِ کرم تھوڑا انتظار کریں…\nاس وقت تمام موویز، ڈرامہ پلگ انز انسٹال ہو رہے ہیں۔\nیہ سیٹ اپ صرف پہلی بار ہو رہا ہے، دوبارہ کبھی لوڈنگ نہیں ہوگی۔"
                     textSize = 15.5f
                     setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
                     gravity = android.view.Gravity.CENTER
