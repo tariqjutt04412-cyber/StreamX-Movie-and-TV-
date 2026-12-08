@@ -648,7 +648,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onResume() {
-        var streamxResumeUpdateCheck = true
+        val streamxResumeUpdateCheck = false
         if (streamxResumeUpdateCheck) {
             val spUpd = getSharedPreferences("streamx_upd_prefs", android.content.Context.MODE_PRIVATE)
             val nowMs = System.currentTimeMillis()
@@ -1594,7 +1594,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
     }
 
-    private fun promptLiveApkUpdateIfAvailable(apkUrl: String, note: String) {
+    private fun promptLiveApkUpdateIfAvailable(apkUrl: String, note: String) { return
         if (apkUrl.isBlank() || !apkUrl.startsWith("http")) return
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread

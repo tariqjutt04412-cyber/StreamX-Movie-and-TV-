@@ -229,7 +229,7 @@ class StreamXGateActivity : Activity() {
         var streamxFrontUpdateChecked = false
         if (!streamxFrontUpdateChecked) {
             streamxFrontUpdateChecked = true
-            Thread {
+            if (false) Thread {
                 try {
                     val u = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis())
                 val c = (u.openConnection() as java.net.HttpURLConnection).apply {
@@ -456,7 +456,7 @@ class StreamXGateActivity : Activity() {
         c.addView(button("Retry", accentPrimary) { showLoading(); checkRemoteConfigAndProceed() }, matchWrap())
     }
 
-    private fun showUpdateAvailable(versionName: String, notes: String, apkUrl: String, forceUpdate: Boolean) {
+    private fun showUpdateAvailable(versionName: String, notes: String, apkUrl: String, forceUpdate: Boolean) { return
         val c = base("Update Available ($versionName)", "A new version of StreamX Cinema is ready.")
         if (notes.isNotBlank()) c.addView(label(notes, 14f, Color.WHITE), matchWrap())
         c.addView(button("Update Now (In-App Download)", accentPrimary) { startInAppUpdate(apkUrl) }, matchWrap())
@@ -467,7 +467,7 @@ class StreamXGateActivity : Activity() {
         if (!forceUpdate) c.addView(button("Later", cardBg) { continueAuthFlow() }, matchWrap())
     }
 
-    private fun startInAppUpdate(apkUrl: String) {
+    private fun startInAppUpdate(apkUrl: String) { return
         try {
             toast("Downloading update to Downloads/StreamX...")
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -859,7 +859,7 @@ class StreamXGateActivity : Activity() {
         c.addView(button("Sign Out", accentSecondary) { auth.signOut(); showAuth() }, matchWrap())
     }
 
-    private fun downloadAndInstallApk(apkUrl: String) {
+    private fun downloadAndInstallApk(apkUrl: String) { return
         toast("Downloading update in background...")
         thread {
             try {
@@ -893,7 +893,7 @@ class StreamXGateActivity : Activity() {
         }
     }
 
-    private fun checkGithubAutoUpdate(currentCode: Int) {
+    private fun checkGithubAutoUpdate(currentCode: Int) { return
         thread {
             try {
                 val u = java.net.URL("https://api.github.com/repos/tariqjutt04412-cyber/StreamX-Movie-and-TV/releases/latest")

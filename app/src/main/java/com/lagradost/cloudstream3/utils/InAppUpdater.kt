@@ -227,7 +227,7 @@ object InAppUpdater {
         context.startActivity(installIntent)
     }
 
-    fun Activity.installPreReleaseIfNeeded() = ioSafe {
+    fun Activity.installPreReleaseIfNeeded() = ioSafe { return@ioSafe
         val isInstalled = try {
             packageManager.getPackageInfo(PRERELEASE_PACKAGE_NAME, 0)
             true
@@ -249,7 +249,7 @@ object InAppUpdater {
      */
     suspend fun Activity.runAutoUpdate(
         checkAutoUpdate: Boolean = true, installPrerelease: Boolean = false
-    ): Boolean {
+    ): Boolean { return false;
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
         val autoUpdateEnabled =
             settingsManager.getBoolean(getString(R.string.auto_update_key), true)
