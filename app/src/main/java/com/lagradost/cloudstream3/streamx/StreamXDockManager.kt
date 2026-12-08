@@ -83,6 +83,7 @@ object StreamXDockManager {
         val labelPakistani = "🇵🇰 Pakistani Dramas"
         val labelHorror = "👻 Horror & Mystery"
         val labelKids = "🧸 Cartoons & Anime"
+        val labelMusic = "🎵 Music & Songs"
         val labelSports = "🏏 Sports & Highlights"
         val labelLive = "📺 Live TV (IPTV Channels)"
         val labelLivePlugins = "📡 Live TV 2 (Plugins)"
@@ -99,6 +100,7 @@ object StreamXDockManager {
             labelPakistani,
             labelHorror,
             labelKids,
+            labelMusic,
             labelSports,
             labelLive,
             labelLivePlugins,
@@ -123,6 +125,7 @@ object StreamXDockManager {
                 labelPakistani -> switchHomeMode(activity, "PAKISTANI", labelPakistani, "Random")
                 labelHorror -> switchHomeMode(activity, "HORROR", labelHorror, "Random")
                 labelKids -> switchHomeMode(activity, "KIDS", labelKids, "Random")
+                labelMusic -> switchHomeMode(activity, "MUSIC", labelMusic, "Random")
                 labelSports -> switchHomeMode(activity, "SPORTS", labelSports, "Random")
                     labelLive -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
                     labelLivePlugins -> {

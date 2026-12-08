@@ -477,7 +477,7 @@ class HomeViewModel : ViewModel() {
                 else -> 10
             }
         }
-        val batchSize = 12
+        val batchSize = 16
         val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
             (prefs?.getInt("loaded_provider_count", batchSize) ?: batchSize).coerceAtMost(sortedModeApis.size)
         } else 0
@@ -497,9 +497,9 @@ class HomeViewModel : ViewModel() {
         }
 
         val reposToLoad = if (streamxMode == "LIVE_PLUGIN") {
-            val chosenName = com.lagradost.cloudstream3.CloudStreamApp.getKey<String>("home_api_used")
-            val targetApi = allApis.firstOrNull { it.name.equals(chosenName, ignoreCase = true) } ?: repo?.api
-            listOfNotNull(targetApi?.let { APIRepository(it) })
+            val badLive = Regex("(quickiptv|publicsports|sony iptv|nepu)", RegexOption.IGNORE_CASE)
+            val liveApis = allApis.filter { !badLive.containsMatchIn(it.name) && Regex("(iptv|live|tv|jio|cric|stream4liv|playztv|easyplay|cinetv)", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+            (if (liveApis.isNotEmpty()) liveApis.take(16) else listOfNotNull(repo?.api)).map { APIRepository(it) }
         } else if (canRunStreamxAggregation) {
             batchApis.map { APIRepository(it) }
         } else if (isExplicitProvider) {
@@ -521,7 +521,7 @@ class HomeViewModel : ViewModel() {
         val aggregatedHomePages = java.util.Collections.synchronizedList(mutableListOf<com.lagradost.cloudstream3.HomePageResponse>())
         var lastFailure: Resource.Failure? = null
 
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(16)
         try {
             val futures = reposToLoad.map { providerRepo ->
                 pool.submit {
@@ -570,7 +570,7 @@ class HomeViewModel : ViewModel() {
                     }
                 }
             )
-            lastFailure != null -> lastFailure
+            aggregatedHomePages.isEmpty() && lastFailure != null && !canRunStreamxAggregation -> lastFailure
             else -> repo?.getMainPage(1, null)
         }
 
@@ -640,8 +640,12 @@ class HomeViewModel : ViewModel() {
                     val r = Regex("(horror|ghost|bhoot|haunted|scary|mystery|conjuring|stree|shaitaan)", RegexOption.IGNORE_CASE)
                     list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
                 }
+                "MUSIC" -> {
+                    val r = Regex("(music|song|songs|qawwali|gana|gaane|album|concert|mtv|9xm|b4u music|t-series|coke studio|arijit|atif|rahat|sidhu)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
                 "SPORTS" -> {
-                    val r = Regex("(sport|cricket|football|ipl|psl|match|highlights|wwe|ufc|sony ten|star sports)", RegexOption.IGNORE_CASE)
+                    val r = Regex("(sport|cricket|football|ipl|psl|match|highlights|wwe|ufc|sony ten|star sports|ptv sports)", RegexOption.IGNORE_CASE)
                     list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
                 }
                 else -> list.copy(list = familySafeList)

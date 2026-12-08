@@ -72,6 +72,15 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         try {
+            val defPrefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            val ed = defPrefs.edit()
+            listOf("pk", "pakistan", "ur", "urdu", "hi", "hindi", "en", "english", "in", "india", "pa", "punjabi", "ar", "tr", "ko", "ja", "es", "fr", "de", "ru", "ta", "te", "ml", "bn", "sports", "news", "all", "nsfw").forEach { code ->
+                ed.putBoolean(code, true)
+            }
+            ed.putBoolean(getString(R.string.enable_nsfw_on_providers_key), true)
+            ed.apply()
+        } catch (_: Throwable) {}
+        try {
             val sp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
             if (!sp.getBoolean("streamx_auto_countries_enabled", false)) {
                 val def = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
