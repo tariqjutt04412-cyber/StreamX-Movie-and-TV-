@@ -106,20 +106,20 @@ class StreamXUserDashboardActivity : Activity() {
                     pCard.addView(text("Valid Until: $expiresAt", Color.rgb(203, 213, 225), 13f, false))
                     pCard.addView(text("Easypaisa: $payNum (PKR $price/month)", Color.WHITE, 13f, false))
                     pCard.addView(text("Admin WhatsApp: $waNum", Color.WHITE, 13f, false))
-                    pCard.addView(text("Tip: 18+ سیکشن چلانے کے لیے نیچے اپنا 4 ہندسوں والا PIN کوڈ سیٹ کریں، پھر ہوم اسکرین پر STREAMX HUB سے NSFW (18+) کھولیں۔", Color.rgb(147, 197, 253), 13f, false))
+                    pCard.addView(text("Tip: Family سیکشن چلانے کے لیے نیچے اپنا 4 ہندسوں والا PIN کوڈ سیٹ کریں، پھر ہوم اسکرین پر STREAMX HUB سے Family Mode کھولیں۔", Color.rgb(147, 197, 253), 13f, false))
                     body.addView(pCard, matchWrap())
 
                     val sCard = card()
                     val spPin = getSharedPreferences("streamx_prefs", MODE_PRIVATE)
                     val curPin = spPin.getString("adult_pin", "") ?: ""
                     val pinStatusTv = text(
-                        if (curPin.length == 4) "🔒 18+ Vault PIN Status: SET ✅ (Active)" else "🔒 18+ Vault PIN Status: NOT SET ⚠️ (Set below)",
+                        if (curPin.length == 4) "🔒 Family Mode PIN Status: SET ✅ (Active)" else "🔒 Family Mode PIN Status: NOT SET ⚠️ (Set below)",
                         if (curPin.length == 4) Color.rgb(74, 222, 128) else Color.rgb(251, 191, 36),
                         13.5f,
                         true
                     )
                     sCard.addView(pinStatusTv)
-                    sCard.addView(btn("🔒 Set / Change 18+ Vault PIN (4-Digit)", goldCol) {
+                    sCard.addView(btn("🔒 Set / Change Family Mode PIN (4-Digit)", goldCol) {
                         val existingPin = spPin.getString("adult_pin", "") ?: ""
                         val box = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
@@ -140,8 +140,8 @@ class StreamXUserDashboardActivity : Activity() {
                         }
                         box.addView(newInput)
                         android.app.AlertDialog.Builder(this)
-                            .setTitle("🔒 18+ VIP Vault PIN سیٹنگ")
-                            .setMessage(if (existingPin.length == 4) "PIN تبدیل کرنے کے لیے پرانا اور نیا 4 ہندسوں والا PIN لکھیں:" else "18+ سیکشن کو لاک کرنے کے لیے نیا 4 ہندسوں والا PIN کوڈ رکھیں:")
+                            .setTitle("🔒 Family VIP Vault PIN سیٹنگ")
+                            .setMessage(if (existingPin.length == 4) "PIN تبدیل کرنے کے لیے پرانا اور نیا 4 ہندسوں والا PIN لکھیں:" else "Family سیکشن کو لاک کرنے کے لیے نیا 4 ہندسوں والا PIN کوڈ رکھیں:")
                             .setView(box)
                             .setPositiveButton("محفوظ کریں") { _, _ ->
                                 if (existingPin.length == 4 && oldInput.text.toString().trim() != existingPin) {
@@ -154,9 +154,9 @@ class StreamXUserDashboardActivity : Activity() {
                                     return@setPositiveButton
                                 }
                                 spPin.edit().putString("adult_pin", np).apply()
-                                pinStatusTv.text = "🔒 18+ Vault PIN Status: SET ✅ (Active)"
+                                pinStatusTv.text = "🔒 Family Mode PIN Status: SET ✅ (Active)"
                                 pinStatusTv.setTextColor(Color.rgb(74, 222, 128))
-                                toast("✅ 18+ Vault PIN کوڈ محفوظ ہو گیا ہے!")
+                                toast("✅ Family Mode PIN کوڈ محفوظ ہو گیا ہے!")
                             }
                             .setNegativeButton("کینسل", null)
                             .show()
