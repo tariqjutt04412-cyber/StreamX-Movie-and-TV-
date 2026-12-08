@@ -231,7 +231,7 @@ class StreamXGateActivity : Activity() {
             streamxFrontUpdateChecked = true
             if (false) Thread {
                 try {
-                    val u = java.net.URL("https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis())
+                    val u = java.net.URL("https://cloud-movie-and-tv-default-rtdb.firebaseio.com/app_settings/public/latest_update.json?t=" + System.currentTimeMillis())
                 val c = (u.openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 7000
@@ -400,7 +400,6 @@ class StreamXGateActivity : Activity() {
             fsGet("app_settings/public", token) { cfg, code, _ ->
                 if (code == 404) {
                     val defaults = JSONObject()
-                        .put("latestVersionCode", intVal(getCurrentVersionCode()))
                         .put("latestVersionName", strVal("1.0.0"))
                         .put("apkUrl", strVal(""))
                         .put("updateNotes", strVal("Bug fixes and improvements"))
@@ -415,33 +414,6 @@ class StreamXGateActivity : Activity() {
                     return@fsGet
                 }
 
-                if (cfg != null) {
-                    paymentNumber = getStringField(cfg, "paymentNumber") ?: paymentNumber
-                    whatsappNumber = getStringField(cfg, "whatsappNumber") ?: ""
-                    monthlyPrice = getIntField(cfg, "monthlyPricePkr", 100)
-                    durationDays = getIntField(cfg, "subscriptionDays", 30)
-
-                    val maintenance = getBoolField(cfg, "maintenanceMode", false)
-                    val maintenanceMsg = getStringField(cfg, "maintenanceMessage") ?: "StreamX is under maintenance."
-                    val latestCode = getLongField(cfg, "latestVersionCode", getCurrentVersionCode())
-                    val latestName = getStringField(cfg, "latestVersionName") ?: "New Version"
-                    val apkUrl = getStringField(cfg, "apkUrl") ?: ""
-                    val notes = getStringField(cfg, "updateNotes") ?: ""
-                    val forceUpdate = getBoolField(cfg, "forceUpdate", false)
-
-                    val emailLower = (auth.currentUser?.email ?: "").lowercase()
-                    val isAdminUser = adminEmails.contains(emailLower)
-
-                    if (maintenance && !isAdminUser) {
-                        showMaintenance(maintenanceMsg)
-                        return@fsGet
-                    }
-
-                    if (latestCode > getCurrentVersionCode() && apkUrl.isNotBlank()) {
-                        showUpdateAvailable(latestName, notes, apkUrl, forceUpdate)
-                        return@fsGet
-                    }
-                }
                 continueAuthFlow()
             }
         }

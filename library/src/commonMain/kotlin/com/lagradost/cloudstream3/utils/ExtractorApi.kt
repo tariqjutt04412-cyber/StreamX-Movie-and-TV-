@@ -936,7 +936,10 @@ suspend fun loadExtractor(
     // Ensure this coroutine has not timed out
     coroutineScope { ensureActive() }
 
-    val currentUrl = unshortenLinkSafe(url)
+    val isDirectMediaUrl = url.substringBefore("?").substringBefore("#").lowercase().let { clean ->
+        clean.endsWith(".m3u8") || clean.endsWith(".mp4") || clean.endsWith(".mkv")
+    }
+    val currentUrl = if (isDirectMediaUrl) url else unshortenLinkSafe(url)
     val compareUrl = currentUrl.lowercase().replace(schemaStripRegex, "")
 
     // Iterate in reverse order so the new registered ExtractorApi takes priority
@@ -944,7 +947,14 @@ suspend fun loadExtractor(
         val extractor = extractorApis[index]
         if (compareUrl.startsWith(extractor.mainUrl.replace(schemaStripRegex, ""))) {
             try {
-                extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
+                try {
+                        kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                            extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
+                        }
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        throw e
+                    }
             } catch (e: Exception) {
                 logError(e)
                 // Rethrow if we have timed out
@@ -965,7 +975,14 @@ suspend fun loadExtractor(
             ) > 80
         ) {
             try {
-                extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
+                try {
+                        kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                            extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
+                        }
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        throw e
+                    }
             } catch (e: Exception) {
                 logError(e)
                 // Rethrow if we have timed out
