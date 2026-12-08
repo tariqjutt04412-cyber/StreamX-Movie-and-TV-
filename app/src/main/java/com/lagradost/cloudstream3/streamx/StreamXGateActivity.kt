@@ -43,18 +43,18 @@ import kotlin.concurrent.thread
 
 class StreamXGateActivity : Activity() {
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val bg = Color.rgb(5, 5, 7)
-    private val cardBg = Color.rgb(16, 16, 19)
-    private val inputBg = Color.rgb(13, 19, 34)
-    private val borderCol = Color.argb(125, 255, 255, 255)
-    private val accentPrimary = Color.rgb(34, 34, 40)
-    private val accentSecondary = Color.rgb(22, 22, 26)
-    private val goldCol = Color.WHITE
+    private val bg = Color.rgb(4, 4, 6)
+    private val cardBg = Color.rgb(12, 12, 16)
+    private val inputBg = Color.rgb(18, 18, 24)
+    private val borderCol = Color.rgb(212, 175, 55)
+    private val accentPrimary = Color.rgb(184, 134, 11)
+    private val accentSecondary = Color.rgb(26, 26, 34)
+    private val goldCol = Color.rgb(255, 215, 0)
 
     private var username = ""
     private var paymentNumber = "Admin payment details are not configured yet"
     private var whatsappNumber = ""
-    private var monthlyPrice = 100
+    private var monthlyPrice = 150
     private var durationDays = 30
     private var updateReceiver: BroadcastReceiver? = null
 
@@ -408,7 +408,7 @@ class StreamXGateActivity : Activity() {
                         .put("maintenanceMessage", strVal("StreamX is under maintenance."))
                         .put("paymentNumber", strVal("0300-0000000"))
                         .put("whatsappNumber", strVal("03000000000"))
-                        .put("monthlyPricePkr", intVal(100L))
+                        .put("monthlyPricePkr", intVal(150L))
                         .put("subscriptionDays", intVal(30L))
                     fsPatch("app_settings/public", defaults, token) { _, _ -> continueAuthFlow() }
                     return@fsGet
@@ -484,7 +484,7 @@ class StreamXGateActivity : Activity() {
         val botC = Color.rgb(8, 8, 10)
         return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topC, botC)).apply {
             cornerRadius = dp(radiusDp).toFloat()
-            setStroke(dp(1), Color.argb(135, 255, 255, 255))
+            setStroke(dp(2), Color.rgb(212, 175, 55))
         }
     }
 
