@@ -71,6 +71,17 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        try {
+            val sp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+            if (!sp.getBoolean("streamx_auto_countries_enabled", false)) {
+                val def = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
+                listOf("pk", "pakistan", "ur", "urdu", "hi", "hindi", "en", "english", "in", "india", "sports", "all").forEach { code ->
+                    def.putBoolean(code, true)
+                }
+                def.apply()
+                sp.edit().putBoolean("streamx_auto_countries_enabled", true).apply()
+            }
+        } catch (_: Throwable) {}
         // If we want to initialize Coil as early as possible, maybe when
         // loading an image or GIF in a splash screen activity.
         // buildImageLoader(applicationContext)

@@ -77,6 +77,13 @@ object StreamXDockManager {
         val familyMode = prefs.getBoolean("family_mode", true)
 
         val labelAuto = "⚡ Auto (All Movies & Dramas)"
+        val labelAction = "🔥 Action & Thriller"
+        val labelRomance = "❤️ Romance & Drama"
+        val labelComedy = "😂 Comedy & Punjabi"
+        val labelPakistani = "🇵🇰 Pakistani Dramas"
+        val labelHorror = "👻 Horror & Mystery"
+        val labelKids = "🧸 Cartoons & Anime"
+        val labelSports = "🏏 Sports & Highlights"
         val labelLive = "📺 Live TV (IPTV Channels)"
         val labelLivePlugins = "📡 Live TV 2 (Plugins)"
         val labelFamilyToggle = if (familyMode) "👨‍👩‍👧‍👦 Family Mode: ON" else "🔓 Family Mode: OFF"
@@ -86,6 +93,13 @@ object StreamXDockManager {
 
         val items = mutableListOf(
             labelAuto,
+            labelAction,
+            labelRomance,
+            labelComedy,
+            labelPakistani,
+            labelHorror,
+            labelKids,
+            labelSports,
             labelLive,
             labelLivePlugins,
             labelFamilyToggle
@@ -103,6 +117,13 @@ object StreamXDockManager {
             .setItems(items.toTypedArray()) { _, which ->
                 when (items[which]) {
                     labelAuto -> switchHomeMode(activity, "AUTO", labelAuto, "Random")
+                labelAction -> switchHomeMode(activity, "ACTION", labelAction, "Random")
+                labelRomance -> switchHomeMode(activity, "ROMANCE", labelRomance, "Random")
+                labelComedy -> switchHomeMode(activity, "COMEDY", labelComedy, "Random")
+                labelPakistani -> switchHomeMode(activity, "PAKISTANI", labelPakistani, "Random")
+                labelHorror -> switchHomeMode(activity, "HORROR", labelHorror, "Random")
+                labelKids -> switchHomeMode(activity, "KIDS", labelKids, "Random")
+                labelSports -> switchHomeMode(activity, "SPORTS", labelSports, "Random")
                     labelLive -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
                     labelLivePlugins -> showLiveTvPluginsDialog(activity)
                     labelFamilyToggle -> {

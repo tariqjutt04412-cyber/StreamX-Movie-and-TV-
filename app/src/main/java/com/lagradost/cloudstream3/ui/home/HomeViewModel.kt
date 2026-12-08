@@ -416,7 +416,7 @@ class HomeViewModel : ViewModel() {
         }
         val filteredByMode = allApis.filter { candidate ->
             val strictAdultRegex = Regex("(?i)(nsfw|18\\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xyls|mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)")
-            val strictLiveRegex = Regex("(?i)(iptv|live|tv|channel|livestream|news|sports|radio|jio|cric|daddy|castle|clown|ntv|cinetv|livxow|playztv|easyplay|stream4liv)")
+            val strictLiveRegex = Regex("(?i)(iptv|live|tv|channel|livestream|news|sports|radio|jio|cric|daddy|castle|clown|ntv|cinetv|livxow|playztv|easyplay|stream4liv|nepu|quickiptv|sony iptv)")
             val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
                 strictAdultRegex.containsMatchIn(candidate.name) ||
                 strictAdultRegex.containsMatchIn(candidate.mainUrl)
@@ -527,7 +527,7 @@ class HomeViewModel : ViewModel() {
                 pool.submit {
                     val res = try {
                         kotlinx.coroutines.runBlocking {
-                            kotlinx.coroutines.withTimeoutOrNull(7000L) {
+                            kotlinx.coroutines.withTimeoutOrNull(3500L) {
                                 providerRepo.getMainPage(1, null)
                             }
                         }
@@ -545,7 +545,7 @@ class HomeViewModel : ViewModel() {
                     }
                 }
             }
-            futures.forEach { try { it.get(9, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Throwable) {} }
+            futures.forEach { try { it.get(4, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Throwable) {} }
         } finally {
             pool.shutdownNow()
         }
@@ -598,14 +598,60 @@ class HomeViewModel : ViewModel() {
                     !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
                 }
             } else list.list
-            val modeFilteredList = if (activeModeNow == "KIDS") {
-                val kidItems = familySafeList.filter { itm ->
-                    itm.type != com.lagradost.cloudstream3.TvType.Movie &&
-                    (itm.type == com.lagradost.cloudstream3.TvType.Cartoon || itm.type == com.lagradost.cloudstream3.TvType.Anime || kidsRegex.containsMatchIn(itm.name)) &&
-                    !adultOrMovieExclude.containsMatchIn(itm.name)
+            val cardAdultRegex = Regex("""(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|f\*cked|fucked|sex|nude|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|mms|viral|niks|ullu|kooku|altbalaji|bhabhi|hot wife|kaam|sastra|shastra|kahaniplay|kahanplay|primeplay|hunters|besharam|palang|suhag|seduction|lust|uncut|web series 18)""", RegexOption.IGNORE_CASE)
+            val familySafeList = if (familyMode) {
+                list.list.filter { itm ->
+                    !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
                 }
-                list.copy(list = kidItems)
-            } else list.copy(list = familySafeList)
+            } else list.list
+            val rowTitleLower = list.name.lowercase()
+            val liveCountryFilter = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+                ?.getString("live_plugin_country", "ALL") ?: "ALL"
+            val modeFilteredList = when (activeModeNow) {
+                "LIVE_PLUGIN" -> {
+                    val countryFiltered = when (liveCountryFilter) {
+                        "PK" -> familySafeList.filter { Regex("(pakistan|pk|urdu|geo|ary|ptv|hum|samaa|dunya|express|bol|aaj|92)", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + rowTitleLower) }
+                        "IN" -> familySafeList.filter { Regex("(india|hindi|star|sony|zee|colors|sab|aaj tak|ndtv)", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + rowTitleLower) }
+                        "SPORTS" -> familySafeList.filter { Regex("(sport|cricket|ten|star sports|ptv sports|astro|sky|willow|tnt|espn)", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + rowTitleLower) }
+                        "NEWS" -> familySafeList.filter { Regex("(news|geo|ary|samaa|dunya|express|cnn|bbc|aljazeera)", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + rowTitleLower) }
+                        else -> familySafeList
+                    }
+                    list.copy(list = countryFiltered)
+                }
+                "KIDS" -> {
+                    val kidItems = familySafeList.filter { itm ->
+                        itm.type != com.lagradost.cloudstream3.TvType.Movie &&
+                        (itm.type == com.lagradost.cloudstream3.TvType.Cartoon || itm.type == com.lagradost.cloudstream3.TvType.Anime || kidsRegex.containsMatchIn(itm.name)) &&
+                        !adultOrMovieExclude.containsMatchIn(itm.name)
+                    }
+                    list.copy(list = kidItems)
+                }
+                "ACTION" -> {
+                    val r = Regex("(action|thriller|fight|war|crime|gangster|south|kgf|salaar|pushpa|jawan|pathaan|tiger)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                "ROMANCE" -> {
+                    val r = Regex("(romance|romantic|love|pyaar|ishq|dil|mohabbat|couple|crush)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                "COMEDY" -> {
+                    val r = Regex("(comedy|funny|hasya|dhamaal|golmaal|hera pheri|housefull|punjabi|puttar)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                "PAKISTANI" -> {
+                    val r = Regex("(pakistan|pakistani|urdu|hum tv|ary|geo|green|harpal)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                "HORROR" -> {
+                    val r = Regex("(horror|ghost|bhoot|haunted|scary|mystery|conjuring|stree|shaitaan)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                "SPORTS" -> {
+                    val r = Regex("(sport|cricket|football|ipl|psl|match|highlights|wwe|ufc|sony ten|star sports)", RegexOption.IGNORE_CASE)
+                    list.copy(list = familySafeList.filter { r.containsMatchIn(it.name) || r.containsMatchIn(rowTitleLower) })
+                }
+                else -> list.copy(list = familySafeList)
+            }.copy(list = familySafeList)
                         val filteredList = context?.filterHomePageListByFilmQuality(modeFilteredList) ?: modeFilteredList
                             val dedupedItems = filteredList.list.filter { item ->
                                 val normTitle = item.name.trim().lowercase()
