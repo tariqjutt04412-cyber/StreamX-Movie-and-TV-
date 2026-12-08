@@ -110,4 +110,4 @@ jobs:
           APK_URL="https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
           curl -fsS -X PATCH -H "Content-Type: application/json" \
             -d "{\"versionCode\": $VER_NUM, \"versionName\": \"$VER_TAG\", \"tag\": \"$VER_TAG\", \"url\": \"$APK_URL\", \"updatedAt\": $(date +%s)}" \
-            "https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json"
+            "https://cloud-movie-and-tv-default-rtdb.firebaseio.com/app_settings/public/latest_update.json"
