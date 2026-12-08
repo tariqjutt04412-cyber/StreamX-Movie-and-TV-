@@ -814,7 +814,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     }
                     if (bestHindi != null) {
                         val cur = com.lagradost.cloudstream3.utils.DataStoreHelper.currentHomePage
-                        if (cur.isNullOrBlank() || cur.contains("JKAnime", ignoreCase = true)) {
+                        val hMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)?.getString("home_mode", "AUTO") ?: "AUTO"
+                    if (hMode == "AUTO" && (cur.isNullOrBlank() || cur.contains("JKAnime", ignoreCase = true))) {
                             homeViewModel.loadAndCancel(bestHindi.name, forceReload = false)
                         }
                     }
