@@ -875,14 +875,20 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         }
                         applySlide(0)
 
-                        posterIv.setOnLongClickListener {
+                        val openBannerMovie = android.view.View.OnClickListener {
                             val q = featured[idx].first.substringBefore(" (").trim()
-                            android.widget.Toast.makeText(requireContext(), "🎬 ٹریلر پری ویو: $q", android.widget.Toast.LENGTH_SHORT).show()
-                            startActivity(android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://m.youtube.com/results?search_query=" + android.net.Uri.encode("$q official hindi trailer"))
-                            ))
-                            true
+                            try {
+                                val nav = androidx.navigation.Navigation.findNavController(requireActivity(), com.lagradost.cloudstream3.R.id.nav_host_fragment)
+                                val b = android.os.Bundle().apply { putString("search", q) }
+                                nav.navigate(com.lagradost.cloudstream3.R.id.navigation_search, b)
+                            } catch (_: Throwable) {}
+                        }
+                        posterIv.setOnClickListener(openBannerMovie)
+                        for (i in 0 until rootVg.childCount) {
+                            val child = rootVg.getChildAt(i)
+                            if (child is android.widget.TextView && child.text?.toString()?.contains("Play", true) == true) {
+                                child.setOnClickListener(openBannerMovie)
+                            }
                         }
 
                         // Gentle 6-second cycle that cleanly stops when leaving HomeFragment (ZERO millisecond flicker)

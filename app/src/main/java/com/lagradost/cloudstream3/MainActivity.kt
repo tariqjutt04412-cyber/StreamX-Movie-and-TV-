@@ -2272,7 +2272,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 ioSafe {
-                    if (settingsManager.getBoolean(
+                    val localPluginDir = java.io.File(filesDir, "plugins")
+                    val alreadyHasPlugins = localPluginDir.exists() && (localPluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
+                    if (!alreadyHasPlugins && settingsManager.getBoolean(
                             getString(R.string.auto_update_plugins_key),
                             true
                         )

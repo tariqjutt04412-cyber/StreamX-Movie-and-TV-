@@ -453,14 +453,14 @@ class HomeViewModel : ViewModel() {
         val peekNext = peekPrefs?.getBoolean("load_next_batch_flag", false) ?: false
         if (!peekNext && expandable.isEmpty()) {
             val cachedMap = streamXMemoryCache[streamxMode] ?: loadStreamXDiskCache(context, streamxMode)
-            if (!cachedMap.isNullOrEmpty()) {
-                streamXMemoryCache[streamxMode] = cachedMap
-                expandable.putAll(cachedMap)
-                _page.postValue(Resource.Success(expandable.toMap()))
-            } else {
-                _page.postValue(Resource.Loading())
-                _preview.postValue(Resource.Loading())
-            }
+            if (!cachedMap.isNullOrEmpty() && streamxMode != "LIVE_PLUGIN") {
+            streamXMemoryCache[streamxMode] = cachedMap
+            expandable.putAll(cachedMap)
+            _page.postValue(Resource.Success(expandable.toMap()))
+        } else if (expandable.isEmpty() || streamxMode != lastStreamXLoadedMode) {
+            _page.postValue(Resource.Loading())
+            _preview.postValue(Resource.Loading())
+        }
         }
         // cancel the current preview expand as that is no longer relevant
         addJob?.cancel()
@@ -477,7 +477,7 @@ class HomeViewModel : ViewModel() {
                 else -> 10
             }
         }
-        val batchSize = 3
+        val batchSize = 6
         val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
             (prefs?.getInt("loaded_provider_count", batchSize) ?: batchSize).coerceAtMost(sortedModeApis.size)
         } else 0
@@ -496,7 +496,11 @@ class HomeViewModel : ViewModel() {
                 ?.apply()
         }
 
-        val reposToLoad = if (canRunStreamxAggregation) {
+        val reposToLoad = if (streamxMode == "LIVE_PLUGIN") {
+            val chosenName = com.lagradost.cloudstream3.CloudStreamApp.getKey<String>("home_api_used")
+            val targetApi = allApis.firstOrNull { it.name.equals(chosenName, ignoreCase = true) } ?: repo?.api
+            listOfNotNull(targetApi?.let { APIRepository(it) })
+        } else if (canRunStreamxAggregation) {
             batchApis.map { APIRepository(it) }
         } else if (isExplicitProvider) {
             listOfNotNull(repo)
@@ -549,11 +553,20 @@ class HomeViewModel : ViewModel() {
         val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
             aggregatedHomePages.isNotEmpty() -> Resource.Success(
                 aggregatedHomePages.sortedByDescending { row ->
-                    val t = row.items.joinToString(" ") { it.name }.lowercase()
-                    when {
-                        listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood").any { t.contains(it) } -> 100
-                        listOf("trending", "popular", "latest", "4k", "movie").any { t.contains(it) } -> 60
-                        else -> 10
+                    val t = row.items.joinToString(" ") { it.name + " " + it.list.joinToString(" ") { m -> m.name } }.lowercase()
+                    if (streamxMode == "LIVE_PLUGIN") {
+                        when {
+                            listOf("pakistan", "pk", "urdu", "geo", "ary", "ptv", "hum", "samaa", "dunya", "express").any { t.contains(it) } -> 100
+                            listOf("india", "hindi", "star", "sony", "zee", "colors").any { t.contains(it) } -> 75
+                            listOf("sports", "cricket", "news").any { t.contains(it) } -> 55
+                            else -> 20
+                        }
+                    } else {
+                        when {
+                            listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood", "pakistani").any { t.contains(it) } -> 100
+                            listOf("trending", "popular", "latest", "4k", "movie", "drama").any { t.contains(it) } -> 60
+                            else -> 10
+                        }
                     }
                 }
             )
@@ -579,14 +592,20 @@ class HomeViewModel : ViewModel() {
                             ?.getString("home_mode", "AUTO") ?: "AUTO"
                         val kidsRegex = Regex("(cartoon|kids|anime|animation|doraemon|motu|patlu|ben 10|pokemon|tom and jerry|peppa|islamic|islam|prophet|quran|moral|bedtime|children|junior|nick|pogo|toon)", RegexOption.IGNORE_CASE)
                         val adultOrMovieExclude = Regex("(18\\+|adult|xxx|nsfw|erotic|bollywood|hollywood|horror|thriller|crime|slasher|murder|romance|full movie|hindi dubbed movie)", RegexOption.IGNORE_CASE)
-                        val modeFilteredList = if (activeModeNow == "KIDS") {
-                            val kidItems = list.list.filter { itm ->
-                                itm.type != com.lagradost.cloudstream3.TvType.Movie &&
-                                (itm.type == com.lagradost.cloudstream3.TvType.Cartoon || itm.type == com.lagradost.cloudstream3.TvType.Anime || kidsRegex.containsMatchIn(itm.name)) &&
-                                !adultOrMovieExclude.containsMatchIn(itm.name)
-                            }
-                            list.copy(list = kidItems)
-                        } else list
+                        val cardAdultRegex = Regex("(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|f\*cked|fucked|sex|nude|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|mms|viral|niks|ullu|kooku|altbalaji)")
+            val familySafeList = if (familyMode) {
+                list.list.filter { itm ->
+                    !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
+                }
+            } else list.list
+            val modeFilteredList = if (activeModeNow == "KIDS") {
+                val kidItems = familySafeList.filter { itm ->
+                    itm.type != com.lagradost.cloudstream3.TvType.Movie &&
+                    (itm.type == com.lagradost.cloudstream3.TvType.Cartoon || itm.type == com.lagradost.cloudstream3.TvType.Anime || kidsRegex.containsMatchIn(itm.name)) &&
+                    !adultOrMovieExclude.containsMatchIn(itm.name)
+                }
+                list.copy(list = kidItems)
+            } else list.copy(list = familySafeList)
                         val filteredList = context?.filterHomePageListByFilmQuality(modeFilteredList) ?: modeFilteredList
                             val dedupedItems = filteredList.list.filter { item ->
                                 val normTitle = item.name.trim().lowercase()

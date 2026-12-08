@@ -1296,8 +1296,8 @@ class CS3IPlayer : IPlayer {
                             } else {
                                 videoBufferMs.toInt()
                             },
-                            1500,
-                            3000
+                            500,
+                    1000
                         ).build()
                 )
 
