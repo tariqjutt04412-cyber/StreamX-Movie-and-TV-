@@ -598,12 +598,6 @@ class HomeViewModel : ViewModel() {
                     !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
                 }
             } else list.list
-            val cardAdultRegex = Regex("""(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|f\*cked|fucked|sex|nude|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|mms|viral|niks|ullu|kooku|altbalaji|bhabhi|hot wife|kaam|sastra|shastra|kahaniplay|kahanplay|primeplay|hunters|besharam|palang|suhag|seduction|lust|uncut|web series 18)""", RegexOption.IGNORE_CASE)
-            val familySafeList = if (familyMode) {
-                list.list.filter { itm ->
-                    !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
-                }
-            } else list.list
             val rowTitleLower = list.name.lowercase()
             val liveCountryFilter = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                 ?.getString("live_plugin_country", "ALL") ?: "ALL"
