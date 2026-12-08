@@ -592,7 +592,7 @@ class HomeViewModel : ViewModel() {
                             ?.getString("home_mode", "AUTO") ?: "AUTO"
                         val kidsRegex = Regex("(cartoon|kids|anime|animation|doraemon|motu|patlu|ben 10|pokemon|tom and jerry|peppa|islamic|islam|prophet|quran|moral|bedtime|children|junior|nick|pogo|toon)", RegexOption.IGNORE_CASE)
                         val adultOrMovieExclude = Regex("(18\\+|adult|xxx|nsfw|erotic|bollywood|hollywood|horror|thriller|crime|slasher|murder|romance|full movie|hindi dubbed movie)", RegexOption.IGNORE_CASE)
-                        val cardAdultRegex = Regex("(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|f\*cked|fucked|sex|nude|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|mms|viral|niks|ullu|kooku|altbalaji)")
+                        val cardAdultRegex = Regex("""(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|f\*cked|fucked|sex|nude|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|mms|viral|niks|ullu|kooku|altbalaji)""", RegexOption.IGNORE_CASE)
             val familySafeList = if (familyMode) {
                 list.list.filter { itm ->
                     !cardAdultRegex.containsMatchIn(itm.name) && !cardAdultRegex.containsMatchIn(itm.url)
