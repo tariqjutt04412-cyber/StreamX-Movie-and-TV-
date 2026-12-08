@@ -901,7 +901,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 } catch (_: Throwable) {}
             }
         }
-        var streamxLiveTv2PluginsHub = true
+        var streamxLiveTv2PluginsHub = false
         if (streamxLiveTv2PluginsHub) {
             view?.post {
                 try {
@@ -980,7 +980,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     rootVg.addView(live2Btn)
 
                     // Fixed-slot 18+ button: Appears ONLY when Admin enables allow18Plus; never shifts Auto (All) or Live TV order
-                    var streamxFixed18PlusSlotBtn = true
+                    var streamxFixed18PlusSlotBtn = false
                     if (streamxFixed18PlusSlotBtn && rootVg.findViewWithTag<android.view.View>("streamx_18plus_slot_btn") == null) {
                         val allow18 = ctx.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
                             .getBoolean("allow18Plus", false)

@@ -682,7 +682,7 @@ class StreamXGateActivity : Activity() {
                     adminBox.addView(button("👑  Super Admin Control Panel", Color.rgb(36, 36, 42)) {
                         startActivity(Intent(this, StreamXAdminActivity::class.java))
                     }, matchWrap())
-                    adminBox.addView(button("👤  My Dashboard & Kids/18+ PIN", cardBg) {
+                    adminBox.addView(button("👤  My Dashboard & Family PIN", cardBg) {
                         startActivity(Intent(this, StreamXUserDashboardActivity::class.java))
                     }, matchWrap())
                     adminBox.addView(button("Sign Out", cardBg) {

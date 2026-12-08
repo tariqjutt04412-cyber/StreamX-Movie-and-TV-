@@ -10,8 +10,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.preference.PreferenceManager
+import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 
 object StreamXDockManager {
@@ -25,11 +28,12 @@ object StreamXDockManager {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {}
             override fun onActivityResumed(activity: Activity) {
-                // Purane floating side buttons agar kisi view mein hon to hide kar dein
                 try {
                     val decor = activity.window.decorView as? ViewGroup
                     decor?.findViewWithTag<View>("streamx_side_dock")?.visibility = View.GONE
                     decor?.findViewWithTag<View>("streamx_mode_bar")?.visibility = View.GONE
+                    decor?.findViewWithTag<View>("streamx_livetv2_btn")?.visibility = View.GONE
+                    decor?.findViewWithTag<View>("streamx_18plus_slot_btn")?.visibility = View.GONE
                 } catch (_: Throwable) {}
             }
             override fun onActivityPaused(activity: Activity) {}
@@ -46,36 +50,49 @@ object StreamXDockManager {
         if (!prefs.contains("home_mode")) {
             prefs.edit().putString("home_mode", "AUTO").apply()
         }
+        val familyMode = prefs.getBoolean("family_mode", true)
         PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putBoolean(context.getString(R.string.enable_nsfw_on_providers_key), true)
+            .putBoolean(context.getString(R.string.enable_nsfw_on_providers_key), !familyMode)
             .apply()
         vm.loadAndCancel("Random", forceReload = true, fromUI = false)
     }
 
     fun getCurrentModeLabel(context: Context): String {
-        val mode = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
-            .getString("home_mode", "AUTO") ?: "AUTO"
+        val prefs = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
+        val mode = prefs.getString("home_mode", "AUTO") ?: "AUTO"
         return when (mode) {
-            "ADULT" -> "🔞 NSFW (18+)"
-            else -> "⚡ Auto (All)"
+            "ADULT" -> "🔓 Adult Section"
+            "LIVE_PLUGIN" -> {
+                val activeApi = CloudStreamApp.getKey<String>("home_api_used") ?: "Live TV"
+                "📡 $activeApi"
+            }
+            else -> "⚡ Auto (Movies & Dramas)"
         }
     }
 
     fun showHomeHubMenu(activity: Activity) {
         val prefs = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         val isAdmin = prefs.getBoolean("is_admin", false)
+        val familyMode = prefs.getBoolean("family_mode", true)
+
         val labelAuto = "⚡ Auto (All Movies & Dramas)"
-        val labelAdult = "🔞 NSFW (18+ Vault 🔒)"
         val labelLive = "📺 Live TV (IPTV Channels)"
+        val labelLivePlugins = "📡 Live TV 2 (Plugins)"
+        val labelFamilyToggle = if (familyMode) "👨‍👩‍👧‍👦 Family Mode: ON" else "🔓 Family Mode: OFF"
+        val labelAdultSection = "🔞 Open Adult Section"
         val labelAccount = "👤 My Account & VIP Status"
         val labelAdmin = "👑 Super Admin Panel (TARIQ)"
 
         val items = mutableListOf(
             labelAuto,
-            labelAdult,
             labelLive,
-            labelAccount
+            labelLivePlugins,
+            labelFamilyToggle
         )
+        if (!familyMode) {
+            items.add(labelAdultSection)
+        }
+        items.add(labelAccount)
         if (isAdmin) {
             items.add(labelAdmin)
         }
@@ -84,9 +101,18 @@ object StreamXDockManager {
             .setTitle("STREAMX HUB")
             .setItems(items.toTypedArray()) { _, which ->
                 when (items[which]) {
-                    labelAuto -> switchHomeMode(activity, "AUTO", "⚡ Auto (All)")
-                    labelAdult -> promptAdultPinAndUnlock(activity)
+                    labelAuto -> switchHomeMode(activity, "AUTO", labelAuto, "Random")
                     labelLive -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
+                    labelLivePlugins -> showLiveTvPluginsDialog(activity)
+                    labelFamilyToggle -> {
+                        if (familyMode) {
+                            promptFamilyModeOffWithPin(activity)
+                        } else {
+                            setFamilyMode(activity, true)
+                            switchHomeMode(activity, "AUTO", "👨‍👩‍👧‍👦 Family Mode: ON", "Random")
+                        }
+                    }
+                    labelAdultSection -> switchHomeMode(activity, "ADULT", "🔓 Adult Section", "Random")
                     labelAccount -> activity.startActivity(Intent(activity, StreamXUserDashboardActivity::class.java))
                     labelAdmin -> if (isAdmin) activity.startActivity(Intent(activity, StreamXAdminActivity::class.java))
                 }
@@ -94,14 +120,69 @@ object StreamXDockManager {
             .show()
     }
 
-    private fun promptAdultPinAndUnlock(activity: Activity) {
+    private fun showLiveTvPluginsDialog(activity: Activity) {
+        try {
+            val liveApis = APIHolder.apis.filter { api ->
+                !api.supportedTypes.contains(TvType.NSFW) && (
+                    api.supportedTypes.contains(TvType.Live) ||
+                    api.name.contains("tv", ignoreCase = true) ||
+                    api.name.contains("live", ignoreCase = true) ||
+                    api.name.contains("iptv", ignoreCase = true) ||
+                    api.name.contains("channel", ignoreCase = true) ||
+                    api.name.contains("pakistan", ignoreCase = true) ||
+                    api.name.contains("sports", ignoreCase = true)
+                )
+            }.sortedByDescending { api ->
+                val n = api.name.lowercase()
+                when {
+                    n.contains("pakistan") || n.contains("pk") || n.contains("urdu") -> 100
+                    n.contains("hindi") || n.contains("india") -> 85
+                    n.contains("live") || n.contains("tv") -> 60
+                    else -> 20
+                }
+            }
+
+            if (liveApis.isEmpty()) {
+                Toast.makeText(activity, "کوئی لائیو ٹی وی پلگ ان انسٹال نہیں ملا، سیٹنگز سے چیک کریں۔", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val names = liveApis.map { "📺 ${it.name} (${it.lang.uppercase()})" }.toTypedArray()
+            AlertDialog.Builder(activity)
+                .setTitle("📡 Live TV 2 (Plugins)")
+                .setItems(names) { _, which ->
+                    val chosen = liveApis[which]
+                    CloudStreamApp.setKey("home_api_used", chosen.name)
+                    switchHomeMode(activity, "LIVE_PLUGIN", "📡 ${chosen.name}", chosen.name)
+                }
+                .setNegativeButton("بند کریں", null)
+                .show()
+        } catch (_: Throwable) {}
+    }
+
+    private fun setFamilyMode(activity: Activity, enabled: Boolean) {
+        val prefs = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("family_mode", enabled)
+            .putBoolean("allow18Plus", !enabled)
+            .apply()
+        try {
+            PreferenceManager.getDefaultSharedPreferences(activity).edit()
+                .putBoolean("nsfw", !enabled)
+                .putBoolean("enable_nsfw", !enabled)
+                .putBoolean(activity.getString(R.string.enable_nsfw_on_providers_key), !enabled)
+                .apply()
+        } catch (_: Throwable) {}
+    }
+
+    private fun promptFamilyModeOffWithPin(activity: Activity) {
         val prefs = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         val savedPin = prefs.getString("adult_pin", "") ?: ""
         if (savedPin.length != 4) {
             AlertDialog.Builder(activity)
-                .setTitle("🔒 18+ VIP Vault مقفل ہے")
-                .setMessage("18+ سیکشن کھولنے کے لیے پہلے 'My Account & VIP Status' میں جا کر اپنا 4 ہندسوں والا PIN کوڈ سیٹ کریں، پھر یہ سیکشن کھلے گا۔")
-                .setPositiveButton("ابھی PIN سیٹ کریں") { _, _ ->
+                .setTitle("🔐 Family Mode PIN")
+                .setMessage("Family Mode آف کرنے کے لیے پہلے 'My Account & VIP Status' میں جا کر اپنا 4 ہندسوں کا PIN سیٹ کریں۔")
+                .setPositiveButton("PIN سیٹ کریں") { _, _ ->
                     activity.startActivity(Intent(activity, StreamXUserDashboardActivity::class.java))
                 }
                 .setNegativeButton("بند کریں", null)
@@ -110,7 +191,7 @@ object StreamXDockManager {
         }
 
         val input = android.widget.EditText(activity).apply {
-            hint = "4-Digit PIN (مثلاً 1234)"
+            hint = "4-Digit PIN درج کریں"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(android.text.InputFilter.LengthFilter(4))
             gravity = android.view.Gravity.CENTER
@@ -119,34 +200,28 @@ object StreamXDockManager {
         }
 
         AlertDialog.Builder(activity)
-            .setTitle("🔞 NSFW (18+ Vault 🔒)")
-            .setMessage("18+ سیکشن ان لاک کرنے کے لیے اپنا 4 ہندسوں والا VIP PIN درج کریں:")
+            .setTitle("🔓 Family Mode OFF کریں")
+            .setMessage("اپنا 4 ہندسوں کا PIN درج کریں:")
             .setView(input)
-            .setPositiveButton("ان لاک کریں") { _, _ ->
+            .setPositiveButton("تصدیق کریں") { _, _ ->
                 val entered = input.text?.toString()?.trim() ?: ""
                 if (entered == savedPin) {
-                    switchHomeMode(activity, "ADULT", "🔞 NSFW (18+)")
+                    setFamilyMode(activity, false)
+                    Toast.makeText(activity, "Family Mode: OFF — اب STREAMX HUB میں سیکشن دستیاب ہے", Toast.LENGTH_SHORT).show()
+                    showHomeHubMenu(activity)
                 } else {
-                    Toast.makeText(activity, "❌ غلط PIN کوڈ! دوبارہ کوشش کریں۔", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "❌ غلط PIN درج کیا گیا", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton("کینسل", null)
             .show()
     }
 
-    private fun switchHomeMode(activity: Activity, newMode: String, label: String) {
+    private fun switchHomeMode(activity: Activity, newMode: String, label: String, apiTarget: String) {
         activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit()
             .putString("home_mode", newMode)
             .putBoolean("adult_mode", newMode == "ADULT")
             .apply()
-        try {
-            val defSp = PreferenceManager.getDefaultSharedPreferences(activity)
-            defSp.edit()
-                .putBoolean("nsfw", true)
-                .putBoolean("enable_nsfw", true)
-                .putBoolean(activity.getString(R.string.enable_nsfw_on_providers_key), true)
-                .apply()
-        } catch (_: Throwable) {}
         Toast.makeText(activity, "Switched to $label", Toast.LENGTH_SHORT).show()
         MainActivity.reloadHomeEvent.invoke(true)
     }

@@ -407,15 +407,16 @@ class HomeViewModel : ViewModel() {
         _apiName.postValue(repo?.name)
         _randomItems.postValue(listOf())
 
-        val streamxMode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-            ?.getString("home_mode", "AUTO") ?: "AUTO"
-        val isExplicitProvider = api.name != noneApi.name && api.name != randomApi.name
+        val sp = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
+        val streamxMode = sp?.getString("home_mode", "AUTO") ?: "AUTO"
+        val familyMode = sp?.getBoolean("family_mode", true) ?: true
+        val isExplicitProvider = (streamxMode == "LIVE_PLUGIN") || (api.name != noneApi.name && api.name != randomApi.name)
         val allApis = synchronized(com.lagradost.cloudstream3.APIHolder.apis) {
             com.lagradost.cloudstream3.APIHolder.apis.toList()
         }
         val filteredByMode = allApis.filter { candidate ->
-                        val strictAdultRegex = Regex("""(?i)(nsfw|18\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xy\s*mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)""")
-            val strictLiveRegex = Regex("""(?i)(iptv|live\s*tv|tv\s*channel|livestream|news\s*live|sports\s*live)""")
+            val strictAdultRegex = Regex("(?i)(nsfw|18\\+|adult|xxx|porn|jav|hentai|erotic|gizli|kraptor|jasmin|passie|xyls|mix|cam|sexy|uncensored|brazzers|playboy|xvideos|xnxx|pornhub|spankbang|redtube|youporn|strip|naughty|mms|viral)")
+            val strictLiveRegex = Regex("(?i)(iptv|live|tv|channel|livestream|news|sports|radio|jio|cric|daddy|castle|clown|ntv|cinetv|livxow|playztv|easyplay|stream4liv)")
             val hasAdult = candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.NSFW) ||
                 strictAdultRegex.containsMatchIn(candidate.name) ||
                 strictAdultRegex.containsMatchIn(candidate.mainUrl)
@@ -425,11 +426,13 @@ class HomeViewModel : ViewModel() {
                 candidate.supportedTypes.contains(com.lagradost.cloudstream3.TvType.Anime) ||
                 candidate.name.contains("kid", true) || candidate.name.contains("cartoon", true)
             when (streamxMode) {
-                "ADULT" -> hasAdult
+                "ADULT" -> !familyMode && hasAdult
+                "LIVE_PLUGIN" -> !hasAdult && isLive
                 "KIDS" -> !hasAdult && !isLive && isKids
-                else -> !hasAdult && !isLive // Auto: A-to-Z Movies, Series, Dramas, Anime, Cartoons (Live TV & 18+ alag)
+                else -> !hasAdult && !isLive // Auto: ONLY Movies, Series, Dramas, Anime, Cartoons (Zero Live TV channels)
             }
         }
+
         val eligibleModeMainPageApis = filteredByMode.filter { it.hasMainPage }
         val canRunStreamxAggregation = streamxMode in setOf("AUTO", "KIDS", "ADULT") &&
             !isExplicitProvider &&
@@ -468,7 +471,11 @@ class HomeViewModel : ViewModel() {
 
         val sortedModeApis = eligibleModeMainPageApis.sortedByDescending { candidate ->
             val n = candidate.name.lowercase()
-            if (listOf("hindi", "urdu", "bollywood", "desi", "pak", "hdhub", "vega", "moviesmod", "filmy", "katmovie").any { n.contains(it) }) 1 else 0
+            when {
+                listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood", "desi", "pak").any { n.contains(it) } -> 100
+                listOf("hdhub", "vega", "moviesmod", "filmy", "katmovie", "uhd", "4k").any { n.contains(it) } -> 80
+                else -> 10
+            }
         }
         val batchSize = 3
         val prevLoaded = if (canRunStreamxAggregation && isNextBatch) {
@@ -540,7 +547,16 @@ class HomeViewModel : ViewModel() {
         }
 
         val data: Resource<List<com.lagradost.cloudstream3.HomePageResponse?>>? = when {
-            aggregatedHomePages.isNotEmpty() -> Resource.Success(aggregatedHomePages.toList())
+            aggregatedHomePages.isNotEmpty() -> Resource.Success(
+                aggregatedHomePages.sortedByDescending { row ->
+                    val t = row.items.joinToString(" ") { it.name }.lowercase()
+                    when {
+                        listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood").any { t.contains(it) } -> 100
+                        listOf("trending", "popular", "latest", "4k", "movie").any { t.contains(it) } -> 60
+                        else -> 10
+                    }
+                }
+            )
             lastFailure != null -> lastFailure
             else -> repo?.getMainPage(1, null)
         }
