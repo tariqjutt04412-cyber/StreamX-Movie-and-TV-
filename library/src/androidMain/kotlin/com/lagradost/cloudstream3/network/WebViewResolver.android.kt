@@ -148,7 +148,7 @@ actual class WebViewResolver actual constructor(
                     ): WebResourceResponse? = runBlocking {
             val reqUrl = request?.url?.toString()
             if (StreamXAdShield.isBlockedHost(reqUrl)) {
-                return StreamXAdShield.emptyBlockedResponse()
+                StreamXAdShield.emptyBlockedResponse()
             }
                         val webViewUrl = request.url.toString()
                         Log.i(TAG, "Loading WebView URL: $webViewUrl")
