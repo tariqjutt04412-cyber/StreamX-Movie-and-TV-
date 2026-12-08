@@ -146,6 +146,10 @@ actual class WebViewResolver actual constructor(
                         view: WebView,
                         request: WebResourceRequest
                     ): WebResourceResponse? = runBlocking {
+            val reqUrl = request?.url?.toString()
+            if (StreamXAdShield.isBlockedHost(reqUrl)) {
+                return StreamXAdShield.emptyBlockedResponse()
+            }
                         val webViewUrl = request.url.toString()
                         Log.i(TAG, "Loading WebView URL: $webViewUrl")
 
@@ -305,5 +309,70 @@ fun Response.toWebResourceResponse(): WebResourceResponse {
         WebResourceResponse(contentType, charset, this.body.byteStream())
     } else {
         WebResourceResponse("application/octet-stream", null, this.body.byteStream())
+    }
+}
+
+
+internal object StreamXAdShield {
+    private val blockedHosts = setOf(
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "googletagmanager.com",
+        "googletagservices.com",
+        "adnxs.com",
+        "pubmatic.com",
+        "rubiconproject.com",
+        "criteo.com",
+        "taboola.com",
+        "outbrain.com",
+        "popads.net",
+        "popcash.net",
+        "propellerads.com",
+        "exoclick.com",
+        "juicyads.com",
+        "trafficjunky.com",
+        "adcolony.com",
+        "vungle.com",
+        "unityads.unity3d.com",
+        "appsflyer.com",
+        "adjust.com",
+        "branch.io",
+        "scorecardresearch.com"
+    )
+
+    fun isBlockedHost(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val host = try {
+            android.net.Uri.parse(url).host?.lowercase() ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+        if (host.isEmpty()) return false
+        return blockedHosts.any { domain -> host == domain || host.endsWith(".$domain") }
+    }
+
+    fun emptyBlockedResponse(): android.webkit.WebResourceResponse {
+        return android.webkit.WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            java.io.ByteArrayInputStream(ByteArray(0))
+        )
+    }
+
+    fun isBlockedExternalScheme(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.trim().lowercase()
+        return lower.startsWith("intent://") || lower.startsWith("market://")
+    }
+
+    fun applyWebViewHardening(webView: android.webkit.WebView) {
+        try {
+            webView.settings.apply {
+                setSupportMultipleWindows(false)
+                javaScriptCanOpenWindowsAutomatically = false
+            }
+        } catch (_: Throwable) {}
     }
 }
