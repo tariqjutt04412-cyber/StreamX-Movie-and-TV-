@@ -125,7 +125,19 @@ object StreamXDockManager {
                 labelKids -> switchHomeMode(activity, "KIDS", labelKids, "Random")
                 labelSports -> switchHomeMode(activity, "SPORTS", labelSports, "Random")
                     labelLive -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
-                    labelLivePlugins -> showLiveTvPluginsDialog(activity)
+                    labelLivePlugins -> {
+                    val countries = arrayOf("🇵🇰 Pakistan Channels", "🇮🇳 India Channels", "🏏 Live Sports", "📰 News Channels", "🌍 All Countries")
+                    val codes = arrayOf("PK", "IN", "SPORTS", "NEWS", "ALL")
+                    android.app.AlertDialog.Builder(activity)
+                        .setTitle("📡 Select Country for Live TV")
+                        .setItems(countries) { _, idx ->
+                            activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit()
+                                .putString("live_plugin_country", codes[idx])
+                                .apply()
+                            switchHomeMode(activity, "LIVE_PLUGIN", countries[idx], "Random")
+                        }
+                        .show()
+                }
                     labelFamilyToggle -> {
                         if (familyMode) {
                             promptFamilyModeOffWithPin(activity)

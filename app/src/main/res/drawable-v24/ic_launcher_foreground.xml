@@ -5,11 +5,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3D Shadow Cloud -->
     <path
         android:fillColor="#66000000"
         android:pathData="M34,74h42c8.8,0 16,-7.2 16,-16c0,-8.1 -6,-14.8 -13.8,-15.8C75.5,33.3 67.3,27 57.5,27c-11.2,0 -20.5,8.4 -21.8,19.3C28.4,47.5 23,53.8 23,61.5C23,68.4 27.9,74 34,74z"/>
-    <!-- Main 3D Emerald & Neon Green Cloud -->
     <path
         android:strokeWidth="1.8"
         android:strokeColor="#A7FFCB"
@@ -27,7 +25,6 @@
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Glowing Play Triangle inside Cloud -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M49,43l18,10.5l-18,10.5z"/>
