@@ -2,7 +2,7 @@ name: StreamX Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
   pull_request:
   workflow_dispatch:
 
@@ -47,10 +47,15 @@ jobs:
       - name: Verify APK Internal versionCode Matches VER_NUM
         run: |
           AAPT2=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "aapt2" | sort -V | tail -n 1)
-          if [ -n "$AAPT2" ]; then
-            APK_VER=$("$AAPT2" dump badging StreamX.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-            echo "APK_INTERNAL_VERSION_CODE=$APK_VER vs EXPECTED_VER_NUM=$VER_NUM"
-            [ "$APK_VER" = "$VER_NUM" ]
+          if [ -z "$AAPT2" ]; then
+            echo "ERROR: aapt2 not found in Android SDK build-tools!"
+            exit 1
+          fi
+          APK_VER=$("$AAPT2" dump badging StreamX.apk | grep -oE "versionCode='[0-9]+'" | head -n 1 | cut -d"'" -f2)
+          echo "APK_INTERNAL_VERSION_CODE=$APK_VER vs EXPECTED_VER_NUM=$VER_NUM"
+          if [ -z "$APK_VER" ] || [ "$APK_VER" != "$VER_NUM" ]; then
+            echo "ERROR: APK versionCode ($APK_VER) does not match VER_NUM ($VER_NUM)!"
+            exit 1
           fi
 
       - name: Upload APK artifact
@@ -69,7 +74,23 @@ jobs:
         run: |
           unzip -l StreamX.apk | grep "libsqlite3x.so"
 
+      - name: Publish Dev Prerelease APK
+        if: success() && github.ref == 'refs/heads/dev'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dev-${{ env.VER_NUM }}
+          make_latest: false
+          draft: false
+          prerelease: true
+          name: StreamX Dev dev-${{ env.VER_NUM }}
+          body: StreamX Dev Prerelease Build (Internal Testing Only)
+          files: |
+            StreamX.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Publish Auto-Update Release
+        if: success() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VER_TAG }}
@@ -77,15 +98,16 @@ jobs:
           draft: false
           prerelease: false
           name: StreamX ${{ env.VER_TAG }}
-          body: StreamX Mandatory Auto-Update APK
+          body: StreamX Production Auto-Update APK
           files: |
             StreamX.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish Live Update Metadata to Firebase
+        if: success() && github.ref == 'refs/heads/main'
         run: |
           APK_URL="https://github.com/tariqjutt04412-cyber/StreamX-Movie-and-TV-/releases/latest/download/StreamX.apk"
-          curl -s -X PUT -H "Content-Type: application/json" \
-            -d "{\"versionCode\": $VER_NUM, \"tag\": \"$VER_TAG\", \"url\": \"$APK_URL\", \"updatedAt\": $(date +%s)}" \
+          curl -fsS -X PATCH -H "Content-Type: application/json" \
+            -d "{\"versionCode\": $VER_NUM, \"versionName\": \"$VER_TAG\", \"tag\": \"$VER_TAG\", \"url\": \"$APK_URL\", \"updatedAt\": $(date +%s)}" \
             "https://streamx-prime-default-rtdb.firebaseio.com/app_settings/public/latest_update.json"
