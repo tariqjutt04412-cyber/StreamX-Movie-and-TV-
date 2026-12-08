@@ -249,7 +249,7 @@ object InAppUpdater {
      */
     suspend fun Activity.runAutoUpdate(
         checkAutoUpdate: Boolean = true, installPrerelease: Boolean = false
-    ): Boolean { return false;
+    ): Boolean { if (android.os.Build.VERSION.SDK_INT >= 0) return false
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
         val autoUpdateEnabled =
             settingsManager.getBoolean(getString(R.string.auto_update_key), true)
