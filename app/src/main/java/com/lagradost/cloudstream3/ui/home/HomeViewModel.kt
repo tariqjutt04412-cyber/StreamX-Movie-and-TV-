@@ -474,7 +474,7 @@ class HomeViewModel : ViewModel() {
             val sortedModeApis = activeCleanApis.sortedByDescending { candidate ->
             val n = candidate.name.lowercase()
             when {
-                listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood", "desi", "pak").any { n.contains(it) } -> 100
+                listOf("4khdhub", "hdhub", "moviebox", "vegamovies", "moviesmod", "filmyfly", "desicinemas", "multimovies", "streamplay", "cinestream", "multi", "dual", "hindi", "urdu", "dubbed", "bollywood", "desi", "pak").any { n.contains(it) } -> 100
                 listOf("hdhub", "vega", "moviesmod", "filmy", "katmovie", "uhd", "4k").any { n.contains(it) } -> 80
                 else -> 10
             }
@@ -580,16 +580,15 @@ class HomeViewModel : ViewModel() {
                 }
             )
             aggregatedHomePages.isEmpty() && lastFailure != null && !canRunStreamxAggregation -> lastFailure
-            else -> repo?.getMainPage(1, null)
+            else -> Resource.Success(emptyList())
         }
 
         when (data) {
             is Resource.Success -> {
                 try {
                     val spKeep = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
-                    val keepPreviousBatch = (spKeep?.getInt("loaded_provider_count", 15) ?: 15) > 15 && (spKeep?.getString("last_loaded_mode", "") == streamxMode)
+                    if (streamxMode != lastStreamXLoadedMode) { expandable.clear(); lastStreamXLoadedMode = streamxMode }
                     spKeep?.edit()?.putString("last_loaded_mode", streamxMode)?.apply()
-                    if (!keepPreviousBatch) if (streamxMode != lastStreamXLoadedMode) { expandable.clear(); lastStreamXLoadedMode = streamxMode }
                     val hindiRegex = Regex("(hindi|urdu|bollywood|dubbed|pakistani|indian|desi|ہندی|اردو|پاکستانی)", RegexOption.IGNORE_CASE)
                     val seenUrls = HashSet<String>()
                     val seenTitles = HashSet<String>()

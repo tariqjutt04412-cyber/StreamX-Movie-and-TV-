@@ -204,8 +204,8 @@ class StreamXGateActivity : Activity() {
         var streamxPermanentPluginCache = true
         if (streamxPermanentPluginCache) {
             try {
-                val pluginDir = java.io.File(filesDir, "plugins")
-                val hasSavedPlugins = pluginDir.exists() && (pluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
+                val extDir = java.io.File(filesDir, "Extensions")
+                val hasSavedPlugins = extDir.exists() && extDir.walkTopDown().any { it.extension == "cs3" }
                 val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
                 // Never reset/re-download plugins from 0% once saved on phone
                 defPrefs.edit()

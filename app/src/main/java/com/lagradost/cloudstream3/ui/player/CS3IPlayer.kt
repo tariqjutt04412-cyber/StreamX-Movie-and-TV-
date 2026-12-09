@@ -1296,9 +1296,9 @@ class CS3IPlayer : IPlayer {
                             } else {
                                 videoBufferMs.toInt()
                             },
-                            500,
-                    1000
-                        ).build()
+                    300,
+                    600
+                ).build()
                 )
 
         // Because "Java rules" the media3 team hates to do open classes so we have to copy paste the entire thing to add a custom extractor

@@ -2077,7 +2077,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         var streamxPermanentPluginCache = true
         if (streamxPermanentPluginCache) {
             try {
-                val pluginDir = java.io.File(filesDir, "plugins")
+                val pluginDir = java.io.File(filesDir, "Extensions")
                 val hasSavedPlugins = pluginDir.exists() && (pluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
                 val defPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
                 // Never reset/re-download plugins from 0% once saved on phone
@@ -2272,7 +2272,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 ioSafe {
-                    val localPluginDir = java.io.File(filesDir, "OnlinePlugins")
+                    val localPluginDir = java.io.File(filesDir, "Extensions")
                     val alreadyHasPlugins = localPluginDir.exists() && localPluginDir.walkTopDown().any { it.extension == "cs3" }
                     if (!alreadyHasPlugins && settingsManager.getBoolean(
                             getString(R.string.auto_update_plugins_key),
