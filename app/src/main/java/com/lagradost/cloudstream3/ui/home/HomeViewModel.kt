@@ -467,7 +467,7 @@ class HomeViewModel : ViewModel() {
 
         val prefs = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
         val isNextBatch = prefs?.getBoolean("load_next_batch_flag", false) == true
-        if (isNextBatch) prefs?.edit()?.putBoolean("load_next_batch_flag", false)?.apply()
+        if (isNextBatch) { /* user scroll batch */ }
 
         val deadDomains = Regex("(cumlouder|videocelebs|doflix|quickiptv|publicsports|sony iptv|nepu|test|dummy|example|livecam|simpcity|coomer|gizli|porn|xxx|hentai|jav|erotic|strip|onlyfans|brazzers|xnxx|xvideos)", RegexOption.IGNORE_CASE)
             val activeCleanApis = allApis.filter { it.hasMainPage && !deadDomains.containsMatchIn(it.name) && !deadDomains.containsMatchIn(it.mainUrl) }
@@ -697,9 +697,9 @@ class HomeViewModel : ViewModel() {
                                             adultRx.containsMatchIn(itm.name)
                                     }
                             }
-                            adultOnlyMap.ifEmpty { expandable.toMap() }
+                            adultOnlyMap.toMap()
                         } else {
-                            val validMap = expandable.filter { it.value.list.list.isNotEmpty() }
+                            val validMap = expandable.filter { entry -> entry.value.list.list.isNotEmpty() && !entry.key.contains("proxy", true) && !entry.key.contains("byedpi", true) }
                             val hindiRx = Regex("""(?i)(hindi|urdu|dual\s*audio|multi\s*audio|multi\s*lang|dubbed|bollywood|desi|pak|moviebox|vegamovies|hdhub|moviesmod)""")
                             val hindiFirst = validMap.filter { entry ->
                                 val hpList = entry.value.list
