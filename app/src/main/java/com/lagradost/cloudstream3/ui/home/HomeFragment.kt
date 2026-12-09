@@ -1131,7 +1131,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 val hubLabel = context?.let { com.lagradost.cloudstream3.streamx.StreamXDockManager.getCurrentModeLabel(it) } ?: "⚡ Auto"
                 homeApiFab.text = hubLabel
                 homeChangeApi.text = hubLabel
-                homePreviewReloadProvider.isGone = (apiName == noneApi.name)
+                homePreviewReloadProvider.isGone = true; try { binding.homePreviewViewpager.visibility = android.view.View.GONE; binding.homePreviewDots.visibility = android.view.View.GONE } catch (_: Throwable) {}
                 homePreviewSearchButton.isGone = (apiName == noneApi.name)
             }
         }
