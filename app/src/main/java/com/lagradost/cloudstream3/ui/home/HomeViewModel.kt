@@ -469,9 +469,9 @@ class HomeViewModel : ViewModel() {
         val isNextBatch = prefs?.getBoolean("load_next_batch_flag", false) == true
         if (isNextBatch) prefs?.edit()?.putBoolean("load_next_batch_flag", false)?.apply()
 
-        val deadDomains = Regex("(cumlouder|videocelebs|doflix|quickiptv|publicsports|sony iptv|nepu|test|dummy|example)", RegexOption.IGNORE_CASE)
+        val deadDomains = Regex("(cumlouder|videocelebs|doflix|quickiptv|publicsports|sony iptv|nepu|test|dummy|example|livecam|simpcity|coomer|gizli|porn|xxx|hentai|jav|erotic|strip|onlyfans|brazzers|xnxx|xvideos)", RegexOption.IGNORE_CASE)
             val activeCleanApis = allApis.filter { it.hasMainPage && !deadDomains.containsMatchIn(it.name) && !deadDomains.containsMatchIn(it.mainUrl) }
-            val sortedModeApis = eligibleModeMainPageApis.sortedByDescending { candidate ->
+            val sortedModeApis = activeCleanApis.sortedByDescending { candidate ->
             val n = candidate.name.lowercase()
             when {
                 listOf("multi", "dual", "hindi", "urdu", "dubbed", "bollywood", "desi", "pak").any { n.contains(it) } -> 100
@@ -537,24 +537,7 @@ class HomeViewModel : ViewModel() {
                     val res = try {
                         kotlinx.coroutines.runBlocking {
                             kotlinx.coroutines.withTimeoutOrNull(1800L) {
-                                when (streamxMode) {
-                                        "ACTION" -> providerRepo.search("Action", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("🔥 Action & Thriller (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "HORROR" -> providerRepo.search("Horror", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("👻 Horror & Mystery (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "COMEDY" -> providerRepo.search("Comedy", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("😂 Comedy & Punjabi (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "PAKISTANI" -> providerRepo.search("Pakistani", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("🇵🇰 Pakistani Dramas (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "KIDS" -> providerRepo.search("Cartoon", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("🧸 Cartoons & Anime (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "MUSIC" -> providerRepo.search("Song", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("🎵 Music & Songs (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "SPORTS" -> providerRepo.search("Cricket", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("🏏 Sports & Highlights (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "ROMANCE" -> if (familyMode) Resource.Success(emptyList()) else providerRepo.search("Romance", 1).let { r -> if (r is Resource.Success && r.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("❤️ Romance & Drama (${providerRepo.name})", r.value.items))))) else Resource.Success(emptyList()) }
-                                        "LIVE_PLUGIN" -> {
-                                            val cCode = context?.getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)?.getString("live_plugin_country", "PK") ?: "PK"
-                                            val q = when (cCode) { "PK" -> "Pakistan"; "IN" -> "India"; "SPORTS" -> "Sports"; "NEWS" -> "News"; else -> "TV" }
-                                            val sr = providerRepo.search(q, 1)
-                                            if (sr is Resource.Success && sr.value.items.isNotEmpty()) Resource.Success(listOf(com.lagradost.cloudstream3.newHomePageResponse(listOf(com.lagradost.cloudstream3.HomePageList("📡 $q Live (${providerRepo.name})", sr.value.items)))))
-                                            else providerRepo.getMainPage(1, null)
-                                        }
-                                        else -> providerRepo.getMainPage(1, null)
-                                    }
+                                providerRepo.getMainPage(1, null)
                             }
                         }
                     } catch (_: Throwable) {
