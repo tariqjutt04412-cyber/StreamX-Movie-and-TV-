@@ -333,7 +333,7 @@ class StreamXGateActivity : Activity() {
             val dnsInitSp = getSharedPreferences("streamx_prefs", android.content.Context.MODE_PRIVATE)
             if (!dnsInitSp.getBoolean("dns_reset_to_none_v3", false)) {
                 val defSp = getSharedPreferences("${packageName}_preferences", android.content.Context.MODE_PRIVATE)
-                defSp.edit().putInt(getString(com.lagradost.cloudstream3.R.string.dns_key), 0).apply()
+                defSp.edit().putInt(getString(com.lagradost.cloudstream3.R.string.dns_key), 1).apply()
                 dnsInitSp.edit().putBoolean("dns_reset_to_none_v3", true).apply()
             }
         } catch (_: Throwable) {}
