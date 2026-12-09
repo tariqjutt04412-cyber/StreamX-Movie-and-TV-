@@ -120,7 +120,14 @@ object StreamXDockManager {
                 when (items[which]) {
                     labelAuto -> switchHomeMode(activity, "AUTO", labelAuto, "Random")
                 labelAction -> switchHomeMode(activity, "ACTION", labelAction, "Random")
-                labelRomance -> switchHomeMode(activity, "ROMANCE", labelRomance, "Random")
+                labelRomance -> {
+                    val isFam = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).getBoolean("family_mode", true)
+                    if (isFam) {
+                        Toast.makeText(activity, "🔒 Romance & 18+ locked! Turn OFF Family Mode with PIN first.", Toast.LENGTH_LONG).show()
+                    } else {
+                        switchHomeMode(activity, "ROMANCE", labelRomance, "Random")
+                    }
+                }
                 labelComedy -> switchHomeMode(activity, "COMEDY", labelComedy, "Random")
                 labelPakistani -> switchHomeMode(activity, "PAKISTANI", labelPakistani, "Random")
                 labelHorror -> switchHomeMode(activity, "HORROR", labelHorror, "Random")
