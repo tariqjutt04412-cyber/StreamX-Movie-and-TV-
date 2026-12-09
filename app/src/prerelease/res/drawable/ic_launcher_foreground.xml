@@ -5,27 +5,28 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Soft shadow behind cinema box -->
     <path
-        android:fillColor="#44000000"
-        android:pathData="M34,73.5h42c8.8,0 16,-7.2 16,-16c0,-8.1 -6,-14.8 -13.8,-15.8C75.5,32.8 67.3,26.5 57.5,26.5c-11.2,0 -20.5,8.4 -21.8,19.3C28.4,47 23,53.3 23,61C23,67.9 27.9,73.5 34,73.5z"/>
+        android:fillColor="#33000000"
+        android:pathData="M34,30h42c5.5,0 10,4.5 10,10v32c0,5.5 -4.5,10 -10,10H34c-5.5,0 -10,-4.5 -10,-10V40C24,34.5 28.5,30 34,30z"/>
+    <!-- MovieBox-style Rounded Cinema Box in Soft Champagne Gold -->
     <path
-        android:strokeWidth="1.8"
-        android:strokeColor="#E6C27A"
-        android:pathData="M33,71h42c8.8,0 16,-7.2 16,-16c0,-8.1 -6,-14.8 -13.8,-15.8C74.5,30.3 66.3,24 56.5,24c-11.2,0 -20.5,8.4 -21.8,19.3C27.4,44.5 22,50.8 22,58.5C22,65.4 26.9,71 33,71z">
+        android:pathData="M33,28h42c5.5,0 10,4.5 10,10v32c0,5.5 -4.5,10 -10,10H33c-5.5,0 -10,-4.5 -10,-10V38C23,32.5 27.5,28 33,28z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="26"
-                android:startY="24"
-                android:endX="84"
-                android:endY="72"
+                android:startX="25"
+                android:startY="28"
+                android:endX="83"
+                android:endY="80"
                 android:type="linear">
-                <item android:offset="0" android:color="#26334D"/>
-                <item android:offset="0.55" android:color="#161E2E"/>
-                <item android:offset="1" android:color="#0C111B"/>
+                <item android:offset="0" android:color="#FFF3D1"/>
+                <item android:offset="0.5" android:color="#F3D28B"/>
+                <item android:offset="1" android:color="#D9A84E"/>
             </gradient>
         </aapt:attr>
     </path>
+    <!-- Deep Teal-Blue Play Triangle inside Box -->
     <path
-        android:fillColor="#E6C27A"
-        android:pathData="M49.5,43.5l16.5,9.8l-16.5,9.8z"/>
+        android:fillColor="#0E3B5E"
+        android:pathData="M47,42l20,12l-20,12z"/>
 </vector>

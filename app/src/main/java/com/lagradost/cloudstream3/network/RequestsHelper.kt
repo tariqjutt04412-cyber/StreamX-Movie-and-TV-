@@ -38,6 +38,28 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
     val dns = settingsManager.getInt(context.getString(R.string.dns_key), 2)
     val baseClient = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val req = chain.request()
+            val host = req.url.host.lowercase()
+            val blocked = listOf(
+                "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+                "adsterra.com", "popads.net", "popcash.net", "propellerads.com",
+                "exoclick.com", "juicyads.com", "trafficjunky.net", "admaven.com",
+                "hilltopads.net", "clickadu.com", "monetag.com", "mgid.com", "taboola.com"
+            ).any { host == it || host.endsWith("." + it) }
+            if (blocked) {
+                okhttp3.Response.Builder()
+                    .request(req)
+                    .protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(204)
+                    .message("Blocked by StreamX AdBlocker")
+                    .body(okhttp3.ResponseBody.create(null, ByteArray(0)))
+                    .build()
+            } else {
+                chain.proceed(req)
+            }
+        }
+
         .followRedirects(true)
         .followSslRedirects(true)
         .apply {
