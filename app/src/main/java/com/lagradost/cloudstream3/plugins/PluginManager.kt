@@ -461,16 +461,14 @@ object PluginManager {
     @InternalAPI
     @Throws
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(
-        activity: android.app.Activity,
-        forceReload: Boolean = false
+        context: android.content.Context
     ) {
-        val onlineDir = java.io.File("${activity.filesDir}/${ONLINE_PLUGINS_FOLDER}")
+        val onlineDir = java.io.File("${context.filesDir}/${ONLINE_PLUGINS_FOLDER}")
         val hasLocal = onlineDir.exists() && onlineDir.walkTopDown().any { it.extension == "cs3" }
-        if (hasLocal && !forceReload) {
-            loadAllPlugins(activity, forceReload = false)
+        if (hasLocal) {
             return
         }
-        ___INTERNAL_loadAllOnlinePlugins(activity, forceReload)
+        ___INTERNAL_loadAllOnlinePlugins(context)
     }
 
     suspend fun ___INTERNAL_loadAllOnlinePlugins(context: Context) {
