@@ -62,48 +62,26 @@ object StreamXDockManager {
         val prefs = context.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         val mode = prefs.getString("home_mode", "AUTO") ?: "AUTO"
         return when (mode) {
-            "ADULT" -> "🔓 Adult Section"
-            "LIVE_PLUGIN" -> {
-                val activeApi = CloudStreamApp.getKey<String>("home_api_used") ?: "Live TV"
-                "📡 $activeApi"
-            }
+            "ADULT" -> "🔞 Adult Section"
             else -> "⚡ Auto (Movies & Dramas)"
         }
     }
 
-    fun showHomeHubMenu(activity: Activity) {
+        fun showHomeHubMenu(activity: Activity) {
         val prefs = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE)
         val isAdmin = prefs.getBoolean("is_admin", false)
         val familyMode = prefs.getBoolean("family_mode", true)
 
-        val labelAuto = "⚡ Auto (All Movies & Dramas)"
-        val labelAction = "🔥 Action & Thriller"
-        val labelRomance = "❤️ Romance & Drama"
-        val labelComedy = "😂 Comedy & Punjabi"
-        val labelPakistani = "🇵🇰 Pakistani Dramas"
-        val labelHorror = "👻 Horror & Mystery"
-        val labelKids = "🧸 Cartoons & Anime"
-        val labelMusic = "🎵 Music & Songs"
-        val labelSports = "🏏 Sports & Highlights"
-        val labelLive = "📺 Live TV (IPTV Channels)"
-        val labelLivePlugins = "📡 Live TV 2 (Plugins)"
-        val labelFamilyToggle = if (familyMode) "👨‍👩‍👧‍👦 Family Mode: ON" else "🔓 Family Mode: OFF"
+        val labelAuto = "⚡ Auto (Movies & Dramas)"
+        val labelLive = "📺 Live TV (Pakistan & World)"
+        val labelFamilyToggle = if (familyMode) "🔒 Family Mode: ON (18+ Blocked)" else "🔓 Family Mode: OFF"
         val labelAdultSection = "🔞 Open Adult Section"
         val labelAccount = "👤 My Account & VIP Status"
         val labelAdmin = "👑 Super Admin Panel (TARIQ)"
 
         val items = mutableListOf(
             labelAuto,
-            labelAction,
-            labelRomance,
-            labelComedy,
-            labelPakistani,
-            labelHorror,
-            labelKids,
-            labelMusic,
-            labelSports,
             labelLive,
-            labelLivePlugins,
             labelFamilyToggle
         )
         if (!familyMode) {
@@ -119,44 +97,16 @@ object StreamXDockManager {
             .setItems(items.toTypedArray()) { _, which ->
                 when (items[which]) {
                     labelAuto -> switchHomeMode(activity, "AUTO", labelAuto, "Random")
-                labelAction -> switchHomeMode(activity, "ACTION", labelAction, "Random")
-                labelRomance -> {
-                    val isFam = activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).getBoolean("family_mode", true)
-                    if (isFam) {
-                        Toast.makeText(activity, "🔒 Romance & 18+ locked! Turn OFF Family Mode with PIN first.", Toast.LENGTH_LONG).show()
-                    } else {
-                        switchHomeMode(activity, "ROMANCE", labelRomance, "Random")
-                    }
-                }
-                labelComedy -> switchHomeMode(activity, "COMEDY", labelComedy, "Random")
-                labelPakistani -> switchHomeMode(activity, "PAKISTANI", labelPakistani, "Random")
-                labelHorror -> switchHomeMode(activity, "HORROR", labelHorror, "Random")
-                labelKids -> switchHomeMode(activity, "KIDS", labelKids, "Random")
-                labelMusic -> switchHomeMode(activity, "MUSIC", labelMusic, "Random")
-                labelSports -> switchHomeMode(activity, "SPORTS", labelSports, "Random")
                     labelLive -> activity.startActivity(Intent(activity, StreamXLiveTvActivity::class.java))
-                    labelLivePlugins -> {
-                    val countries = arrayOf("🇵🇰 Pakistan Channels", "🇮🇳 India Channels", "🏏 Live Sports", "📰 News Channels", "🌍 All Countries")
-                    val codes = arrayOf("PK", "IN", "SPORTS", "NEWS", "ALL")
-                    android.app.AlertDialog.Builder(activity)
-                        .setTitle("📡 Select Country for Live TV")
-                        .setItems(countries) { _, idx ->
-                            activity.getSharedPreferences("streamx_prefs", Context.MODE_PRIVATE).edit()
-                                .putString("live_plugin_country", codes[idx])
-                                .apply()
-                            switchHomeMode(activity, "LIVE_PLUGIN", countries[idx], "Random")
-                        }
-                        .show()
-                }
                     labelFamilyToggle -> {
                         if (familyMode) {
                             promptFamilyModeOffWithPin(activity)
                         } else {
                             setFamilyMode(activity, true)
-                            switchHomeMode(activity, "AUTO", "👨‍👩‍👧‍👦 Family Mode: ON", "Random")
+                            switchHomeMode(activity, "AUTO", "🔒 Family Mode: ON", "Random")
                         }
                     }
-                    labelAdultSection -> switchHomeMode(activity, "ADULT", "🔓 Adult Section", "Random")
+                    labelAdultSection -> switchHomeMode(activity, "ADULT", "🔞 Adult Section", "Random")
                     labelAccount -> activity.startActivity(Intent(activity, StreamXUserDashboardActivity::class.java))
                     labelAdmin -> if (isAdmin) activity.startActivity(Intent(activity, StreamXAdminActivity::class.java))
                 }

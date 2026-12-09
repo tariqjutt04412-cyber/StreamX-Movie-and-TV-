@@ -2272,8 +2272,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 ioSafe {
-                    val localPluginDir = java.io.File(filesDir, "plugins")
-                    val alreadyHasPlugins = localPluginDir.exists() && (localPluginDir.listFiles()?.any { it.name.endsWith(".cs3") } == true)
+                    val localPluginDir = java.io.File(filesDir, "OnlinePlugins")
+                    val alreadyHasPlugins = localPluginDir.exists() && localPluginDir.walkTopDown().any { it.extension == "cs3" }
                     if (!alreadyHasPlugins && settingsManager.getBoolean(
                             getString(R.string.auto_update_plugins_key),
                             true
@@ -2283,7 +2283,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             this@MainActivity
                         )
                     } else {
-                        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                        mainPluginsLoadedEvent.invoke(false)
                     }
 
                     //Automatically download not existing plugins, using mode specified.
