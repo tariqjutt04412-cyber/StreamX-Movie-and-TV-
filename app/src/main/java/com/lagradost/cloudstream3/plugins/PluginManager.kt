@@ -460,7 +460,20 @@ object PluginManager {
     @Suppress("FunctionName")
     @InternalAPI
     @Throws
-    suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context) {
+    suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(
+        activity: android.app.Activity,
+        forceReload: Boolean = false
+    ) {
+        val onlineDir = java.io.File("${activity.filesDir}/${ONLINE_PLUGINS_FOLDER}")
+        val hasLocal = onlineDir.exists() && onlineDir.walkTopDown().any { it.extension == "cs3" }
+        if (hasLocal && !forceReload) {
+            loadAllPlugins(activity, forceReload = false)
+            return
+        }
+        ___INTERNAL_loadAllOnlinePlugins(activity, forceReload)
+    }
+
+    suspend fun ___INTERNAL_loadAllOnlinePlugins(context: Context) {
         assertNonRecursiveCallstack()
 
         // Load all plugins as fast as possible!
